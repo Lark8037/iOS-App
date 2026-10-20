@@ -675,6 +675,7 @@
 		927991522F86C766000BB9D0 /* HashAuthManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927991512F86C766000BB9D0 /* HashAuthManagerTests.swift */; };
 		927991542F86C7DD000BB9D0 /* SignUpViewModelHashTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927991532F86C7DD000BB9D0 /* SignUpViewModelHashTests.swift */; };
 		927991562F86C7EB000BB9D0 /* LoginViewModelHashTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927991552F86C7EB000BB9D0 /* LoginViewModelHashTests.swift */; };
+		56F00404AE0636E8D0C672AF /* PlanUpgradeViewModelRestoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB56ACF4575D5BEBF428C36 /* PlanUpgradeViewModelRestoreTests.swift */; };
 		927991582F86C92C000BB9D0 /* AuthTestStubs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927991572F86C92C000BB9D0 /* AuthTestStubs.swift */; };
 		9279915A2F89573A000BB9D0 /* OptionalPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927991592F89573A000BB9D0 /* OptionalPill.swift */; };
 		9279915C2F8975CE000BB9D0 /* InfoAlertButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9279915B2F8975CE000BB9D0 /* InfoAlertButton.swift */; };
@@ -2141,6 +2142,7 @@
 		927991512F86C766000BB9D0 /* HashAuthManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HashAuthManagerTests.swift; sourceTree = "<group>"; };
 		927991532F86C7DD000BB9D0 /* SignUpViewModelHashTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpViewModelHashTests.swift; sourceTree = "<group>"; };
 		927991552F86C7EB000BB9D0 /* LoginViewModelHashTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginViewModelHashTests.swift; sourceTree = "<group>"; };
+		1EB56ACF4575D5BEBF428C36 /* PlanUpgradeViewModelRestoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanUpgradeViewModelRestoreTests.swift; sourceTree = "<group>"; };
 		927991572F86C92C000BB9D0 /* AuthTestStubs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthTestStubs.swift; sourceTree = "<group>"; };
 		927991592F89573A000BB9D0 /* OptionalPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionalPill.swift; sourceTree = "<group>"; };
 		9279915B2F8975CE000BB9D0 /* InfoAlertButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InfoAlertButton.swift; sourceTree = "<group>"; };
@@ -6053,6 +6055,7 @@
 				F45E4FA02F105C8900C9F0DB /* FavouriteListViewModelTests.swift */,
 				927991532F86C7DD000BB9D0 /* SignUpViewModelHashTests.swift */,
 				927991552F86C7EB000BB9D0 /* LoginViewModelHashTests.swift */,
+				1EB56ACF4575D5BEBF428C36 /* PlanUpgradeViewModelRestoreTests.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -8839,6 +8842,7 @@
 				1E0492932F3F52120016B11F /* MockProtocolManagerType.swift in Sources */,
 				F465A63B2D5D3B7F00579B5F /* MockLogger.swift in Sources */,
 				927991562F86C7EB000BB9D0 /* LoginViewModelHashTests.swift in Sources */,
+				56F00404AE0636E8D0C672AF /* PlanUpgradeViewModelRestoreTests.swift in Sources */,
 				1E0492B22F462A1F0016B11F /* MockWireguardAPIManager.swift in Sources */,
 				1E022C482E93FDD800AF8AA7 /* TestLocalDatabase.swift in Sources */,
 				1E0492A42F4353350016B11F /* MockWifiManager.swift in Sources */,

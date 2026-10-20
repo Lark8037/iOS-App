@@ -189,6 +189,29 @@ class DefaultUpgradePlanViewModel: PlanUpgradeViewModel {
         }
     }
 
+    func completeRestore() {
+        logger.logI("DefaultUpgradePlanViewModel", "Getting new session after restore.")
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+
+            do {
+                try await sessionManager.updateSession()
+                try await sessionManager.updateSessionTask?.value
+            } catch {
+                logger.logE("DefaultUpgradePlanViewModel", "Failure to update session after restore. \(error.localizedDescription)")
+                upgradeState.send(.error(TextsAsset.UpgradeView.planBenefitTransactionFailedRestoreTitle))
+                return
+            }
+
+            guard let session = userSessionRepository.sessionModel, session.isUserPro else {
+                logger.logE("DefaultUpgradePlanViewModel", "Restored transaction did not upgrade this account.")
+                upgradeState.send(.error(TextsAsset.UpgradeView.planBenefitTransactionFailedRestoreTitle))
+                return
+            }
+            upgradeState.send(.success(session.isUserGhost))
+        }
+    }
+
     private func postpcpID() {
         if let payID = pcpID {
             logger.logD("DefaultUpgradePlanViewModel", "Posting pcpID")
@@ -297,7 +320,7 @@ extension DefaultUpgradePlanViewModel: InAppPurchaseManagerDelegate {
                 self?.upgradeState.send(.error(error ?? TextsAsset.UpgradeView.planBenefitTransactionFailedRestoreTitle))
             } else {
                 self?.logger.logD("PlanUpgradeViewModel.", "Successfully verified item: \(transaction?.description ?? "")")
-                self?.upgrade()
+                self?.completeRestore()
             }
         }
     }
