@@ -116,7 +116,7 @@ final class LegacySignUpAuthenticator: SignUpAuthenticating, @unchecked Sendable
     }
 
     func completeSignup(session: SessionModel) async {
-        await sessionManager.updateFrom(session: session)
+        await sessionManager.completeAuthentication(session: session, mode: .signup)
         await sessionManager.updateAfterLoginIn()
     }
 

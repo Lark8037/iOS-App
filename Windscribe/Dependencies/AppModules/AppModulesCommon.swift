@@ -421,7 +421,8 @@ class Managers: Assembly {
         container.register(LegacySSOManaging.self) { r in
             SSOManager(logger: r.resolve(FileLogger.self)!,
                        apiManager: r.resolve(APIManager.self)!,
-                       userSessionRepository: r.resolve(UserSessionRepository.self)!)
+                       userSessionRepository: r.resolve(UserSessionRepository.self)!,
+                       wgCredentials: r.resolve(WgCredentials.self)!)
         }.inObjectScope(.userScope)
 
         container.register(LocalPingManager.self) { r in

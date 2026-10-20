@@ -78,7 +78,7 @@ final class LegacyLoginAuthenticator: LoginAuthenticating, @unchecked Sendable {
     func completeLogin(session: SessionModel) async {
         preferences.saveLoginDate(date: Date())
         wifiManager.saveCurrentWifiNetworks()
-        await sessionManager.updateFrom(session: session)
+        await sessionManager.completeAuthentication(session: session, mode: .credentials)
         await sessionManager.updateAfterLoginIn()
     }
 

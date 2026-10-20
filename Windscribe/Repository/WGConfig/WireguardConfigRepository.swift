@@ -88,7 +88,8 @@ class WireguardConfigRepositoryImpl: WireguardConfigRepository {
             return
         }
 
-        logger.logI("WireguardLifecycle", "attempt_id=\(request.attemptId) stage=wg_init.decision result=refresh reason=\(reason) key_rotation_requested=false")
+        let localKey = self.wgCrendentials.getExistingPrivateKey() != nil ? "existing" : (request.forceRefresh ? "missing" : "new")
+        logger.logI("WireguardLifecycle", "attempt_id=\(request.attemptId) stage=wg_init.decision result=refresh reason=\(reason) local_key=\(localKey) key_rotation_requested=false")
         guard let userPublicKey = await self.wgCrendentials.getPublicKey(generateIfMissing: !request.forceRefresh),
               !userPublicKey.isEmpty else {
             logger.logE("WireguardLifecycle", "attempt_id=\(request.attemptId) stage=wg_init.result result=failure reason=public_key_unavailable")

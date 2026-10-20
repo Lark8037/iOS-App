@@ -70,7 +70,7 @@ class WelcomeViewModelImpl: WelcomeViewModel {
                 let sessionModel = try await self.apiManager.signUpUsingToken(token: result.token)
 
                 Task { @MainActor in
-                    await self.sessionManager.updateFrom(session: sessionModel)
+                    await self.sessionManager.completeAuthentication(session: sessionModel, mode: .ghostSignup)
                     self.keyChainDatabase.setGhostAccountCreated()
                     self.logger.logE("WelcomeViewModelImpl", "Ghost account registration successful, Preparing user data for \(sessionModel.userId)")
                     self.prepareUserData()

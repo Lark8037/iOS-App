@@ -226,7 +226,7 @@ class SignUpViewModelImpl: SignUpViewModel {
 
     private func handleSignupSuccess(session: SessionModel) async {
         Task {
-            await sessionManager.updateFrom(session: session)
+            await sessionManager.completeAuthentication(session: session, mode: .signup)
             logger.logI("SignUpViewModelImpl", "Signup successful, Preparing user data for \(session.username)")
             prepareUserData()
         }

@@ -18,20 +18,25 @@ class SSOManager: NSObject, ObservableObject, LegacySSOManaging {
     private let logger: FileLogger
     private let apiManager: APIManager
     private let userSessionRepository: UserSessionRepository
+    private let wgCredentials: WgCredentials
     private var cancellables = Set<AnyCancellable>()
     private var ssoSession: PassthroughSubject<String, Errors>?
+    private var isSignIn = false
 
     init(logger: FileLogger,
          apiManager: APIManager,
-         userSessionRepository: UserSessionRepository) {
+         userSessionRepository: UserSessionRepository,
+         wgCredentials: WgCredentials) {
         self.logger = logger
         self.apiManager = apiManager
         self.userSessionRepository = userSessionRepository
+        self.wgCredentials = wgCredentials
     }
 
     /// Requests apple OAuth sign in token
     /// Uses token to get updated user session.
     func getSession() -> AnyPublisher<Void, Errors> {
+        isSignIn = true
         return requestAppleSession(requestedScopes: [.fullName, .email])
             .map { _ in () }
             .eraseToAnyPublisher()
@@ -39,6 +44,7 @@ class SSOManager: NSObject, ObservableObject, LegacySSOManaging {
 
     /// Reauthenticates the current Apple SSO user and refreshes the session auth hash.
     func reauthenticate() -> AnyPublisher<String, Errors> {
+        isSignIn = false
         return requestAppleSession(requestedScopes: nil)
     }
 
@@ -95,6 +101,9 @@ extension SSOManager: ASAuthorizationControllerDelegate {
                 // Get session from "\GET" will not have session auth set.
                 session.sessionAuthHash = ssoSession.sessionAuth
 
+                if self.isSignIn {
+                    self.wgCredentials.clearAfterAuthentication(mode: AuthenticationMode.appleSSO.rawValue)
+                }
                 await userSessionRepository.update(session: session)
                 await MainActor.run {
                     self.ssoSession?.send((token))

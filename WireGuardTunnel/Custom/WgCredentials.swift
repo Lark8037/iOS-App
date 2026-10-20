@@ -144,9 +144,25 @@ class WgCredentials {
 
     // Delete credentials and key if user status changes
     func delete() {
+        deleteMaterial()
+    }
+
+    func clearAfterAuthentication(mode: String) {
+        logger.logI("WireguardLifecycle", "stage=auth_cleanup.requested mode=\(mode)")
+        if deleteMaterial() {
+            logger.logI("WireguardLifecycle", "stage=auth_cleanup.result mode=\(mode) result=success")
+        } else {
+            logger.logE("WireguardLifecycle", "stage=auth_cleanup.result mode=\(mode) result=failure reason=private_key_delete_failed")
+        }
+    }
+
+    @discardableResult
+    private func deleteMaterial() -> Bool {
+        var privateKeyDeleted = true
         do {
             try keychainManager.deleteItem(forKey: SharedKeys.privateKey, service: "WireguardService", accessGroup: SharedKeys.sharedKeychainGroup)
         } catch {
+            privateKeyDeleted = false
             logger.logE("WgCredentials", "Error deleting private key from keychain: \(error)")
         }
         dns = nil
@@ -157,6 +173,7 @@ class WgCredentials {
         allowedIpsV6 = nil
         serverSupportsIPv6 = false
         preferences.clearWireGuardConfiguration()
+        return privateKeyDeleted
     }
 
     // MARK: - IPv6 expectation helpers

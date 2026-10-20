@@ -28,6 +28,7 @@ class MockSessionManager: SessionManager {
     var updateSessionCalled = false
     var loginCalled = false
     var updateFromCalled = false
+    var completedAuthenticationModes: [AuthenticationMode] = []
 
     init(session: Session? = nil) {
         self.session = session
@@ -42,6 +43,7 @@ class MockSessionManager: SessionManager {
         updateSessionCalled = false
         loginCalled = false
         updateFromCalled = false
+        completedAuthenticationModes = []
     }
 
     func setMockSession(userId: String, username: String = "testuser") {
@@ -88,6 +90,10 @@ class MockSessionManager: SessionManager {
 
     func login(auth: String) async throws {
         loginCalled = true
+    }
+
+    func completeAuthentication(session: Windscribe.SessionModel, mode: AuthenticationMode) async {
+        completedAuthenticationModes.append(mode)
     }
 
     func updateFrom(session: Windscribe.SessionModel) async {
