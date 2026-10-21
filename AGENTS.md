@@ -242,6 +242,7 @@ The app is moving to an iOS 18 floor with a full UI rebuild. **When you write ne
 | API endpoints | `Windscribe/API/APIManagerImpl+*.swift` |
 | Constants / feature flags / enums | `Windscribe/Constants/` |
 | Signing & bundle IDs | `Windscribe/Environments/Config.xcconfig` |
+| Crash triage (weekly Organizer pass, tracker) | `docs/crashes/README.md`, `docs/crashes/TRACKER.md` |
 
 ---
 
