@@ -227,6 +227,10 @@ The app is moving to an iOS 18 floor with a full UI rebuild. **When you write ne
 - **Suggest least-invasive solutions first.** CI/build-time overrides beat project-file mutations. Only open `project.pbxproj` as a last resort.
 - **Only implement what's asked.** Don't start "next phase" work proactively; surface it as a follow-up instead.
 - **Build verification is cheap** — build the affected scheme after non-trivial changes. Don't claim a task is done without confirming it builds.
+- **Every issue gets a test plan before code.** Once the implementation approach is agreed, write a plan from [`docs/testing/TEST_PLAN_TEMPLATE.md`](docs/testing/TEST_PLAN_TEMPLATE.md) and post it on the GitLab issue, as a comment or an attached document. Include neighbour checks for what the change can trigger indirectly ([`docs/testing/IMPACT_MAP.md`](docs/testing/IMPACT_MAP.md)). Run it once the code is done and post results with evidence on the MR. See [`docs/testing/README.md`](docs/testing/README.md).
+- **No credentials anywhere in the repo, issues or MRs.** The repo is public on GitHub. Test accounts come from the macOS Keychain by label (`scripts/test-account.sh`).
+- **Ask before using a physical device.** Simulator first; devices are personal phones until there's a dedicated test machine.
+- **Give new and changed views an accessibility identifier** in the `screen.element` style (`account.resendEmail`), so agents can drive them.
 
 ## Key files for orientation
 
@@ -243,6 +247,7 @@ The app is moving to an iOS 18 floor with a full UI rebuild. **When you write ne
 | Constants / feature flags / enums | `Windscribe/Constants/` |
 | Signing & bundle IDs | `Windscribe/Environments/Config.xcconfig` |
 | Crash triage (weekly Organizer pass, tracker) | `docs/crashes/README.md`, `docs/crashes/TRACKER.md` |
+| Testing a change (test plans, impact map, accounts) | `docs/testing/README.md` |
 
 ---
 
