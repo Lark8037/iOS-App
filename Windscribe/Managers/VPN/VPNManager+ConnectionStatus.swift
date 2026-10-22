@@ -28,7 +28,7 @@ extension VPNManagerImpl {
         let managerName = configManager.getManagerName(from: manager)
         let isTracked = configManager.managers.contains { $0 === manager }
         logger.logI("VPNConfiguration",
-                    "Status notification: manager=\(managerName.isEmpty ? "unknown" : managerName) status=\(connection.status.rawValue) tracked=\(isTracked)")
+                    "Status notification: manager=\(managerName.isEmpty ? "unknown" : managerName) id=\(configManager.managerId(manager)) status=\(connection.status.rawValue) tracked=\(isTracked)")
     }
 
     func configureForConnectionState() {

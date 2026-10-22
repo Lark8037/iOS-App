@@ -85,6 +85,7 @@ extension ConfigurationsManager {
                 try await self.saveToPreferences(manager: nextManager)
                 cacheTunnelManager(manager: nextManager)
                 self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=tunnel.start protocol=\(wrapperProtocol)")
+                logStartingManager(nextManager, attemptId: attemptId)
                 self.logger.logI("VPNConfiguration", "Starting VPN connection.")
                 progressPublisher.send(.update("Starting VPN connection."))
                 // Clear bridge API host before the tunnel starts so wsnet's

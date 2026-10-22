@@ -161,9 +161,43 @@ class ConfigurationsManager {
 
         guard let tunnels = tunnels else { return }
         tunnelManagerLock.withLock {
-            wgTunnelManager = tunnels.first { $0.protocolConfiguration?.username == VPNProtocolType.wireGuard.identifier }
-            opTunnelManager = tunnels.first { $0.protocolConfiguration?.username == TextsAsset.openVPN }
+            let loadedWireGuard = tunnels.first { $0.protocolConfiguration?.username == VPNProtocolType.wireGuard.identifier }
+            let loadedOpenVPN = tunnels.first { $0.protocolConfiguration?.username == TextsAsset.openVPN }
+            logCachedManagerReplacement(name: VPNProtocolType.wireGuard.identifier, cached: wgTunnelManager, loaded: loadedWireGuard)
+            logCachedManagerReplacement(name: TextsAsset.openVPN, cached: opTunnelManager, loaded: loadedOpenVPN)
+            wgTunnelManager = loadedWireGuard
+            opTunnelManager = loadedOpenVPN
         }
+    }
+
+    /// Records when a reload swaps a cached tunnel manager for a different instance. Status
+    /// notifications come from the started instance, so a swap can leave it untracked.
+    private func logCachedManagerReplacement(name: String,
+                                             cached: NETunnelProviderManager?,
+                                             loaded: NETunnelProviderManager?) {
+        guard let cached, cached !== loaded else { return }
+        let loadedId = loaded.map { managerId($0) } ?? "none"
+        logger.logI("VPNConfiguration",
+                    "Tunnel manager cache replaced: manager=\(name) old=\(managerId(cached)) new=\(loadedId) old_status=\(cached.connection.status.rawValue)")
+    }
+
+    /// Short per-instance identifier for correlating manager instances across log lines.
+    func managerId(_ manager: NEVPNManager) -> String {
+        String(UInt(bitPattern: ObjectIdentifier(manager).hashValue), radix: 16)
+    }
+
+    /// Records which manager instance is starting the tunnel, and whether the status lookup reads it.
+    func logStartingManager(_ manager: NEVPNManager, attemptId: String) {
+        let cached: String = tunnelManagerLock.withLock {
+            switch manager.protocolConfiguration?.username {
+            case VPNProtocolType.wireGuard.identifier: return "\(manager === wgTunnelManager)"
+            case TextsAsset.openVPN: return "\(manager === opTunnelManager)"
+            default: return "n/a"
+            }
+        }
+        let tracked = managers.contains { $0 === manager }
+        logger.logI("VPNConfiguration",
+                    "attempt_id=\(attemptId) Starting manager: manager=\(getManagerName(from: manager)) id=\(managerId(manager)) cached=\(cached) tracked=\(tracked)")
     }
 
     /// Cache OpenVPN and wireguard managers when first configured.
