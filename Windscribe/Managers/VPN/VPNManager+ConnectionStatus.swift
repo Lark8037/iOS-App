@@ -12,8 +12,23 @@ import RealmSwift
 
 extension VPNManagerImpl {
 
-    @objc func connectionStatusChanged(_: Notification?) {
+    @objc func connectionStatusChanged(_ notification: Notification?) {
+        logStatusNotification(notification)
         vpnStateRepository.connectionStateUpdatedTrigger.send(())
+    }
+
+    /// Records each NEVPNStatusDidChange before the debounce, so logs show whether a status change
+    /// reached the app at all and whether the posting manager is the instance the status lookup reads.
+    private func logStatusNotification(_ notification: Notification?) {
+        guard let connection = notification?.object as? NEVPNConnection else {
+            logger.logI("VPNConfiguration", "Status notification: connection=none")
+            return
+        }
+        let manager = connection.manager
+        let managerName = configManager.getManagerName(from: manager)
+        let isTracked = configManager.managers.contains { $0 === manager }
+        logger.logI("VPNConfiguration",
+                    "Status notification: manager=\(managerName.isEmpty ? "unknown" : managerName) status=\(connection.status.rawValue) tracked=\(isTracked)")
     }
 
     func configureForConnectionState() {
