@@ -336,16 +336,18 @@ FILTER_PREFIX = "_DVTProducts:Filters:"
 TIME_PERIOD = FILTER_PREFIX + "TimePeriod"
 APP_VERSION = FILTER_PREFIX + "AppVersion"
 APP_BUILD = FILTER_PREFIX + "AppBuild"
-# Product pop-up titles for each platform. The menu drops "(iOS App)" from the
-# iOS item while tvOS is selected, and the pop-up itself always shows it.
-PRODUCT_ITEMS = {
-    "ios": ["VPN Windscribe: Fast & Secure (iOS App)", "VPN Windscribe: Fast & Secure"],
-    "tvos": ["VPN Windscribe: Fast & Secure (tvOS App)"],
-}
+# Product pop-up. Its titles vary: the iOS or tvOS app may show a
+# "(iOS App)"/"(tvOS App)" suffix or just the bare name, depending on what is
+# selected and on the Xcode session. Only the iOS app has the Destinations
+# (Platform) filter, so that filter is what confirms which app is selected.
+PLATFORM_FILTER = FILTER_PREFIX + "Platform"
+PRODUCT_NAME = "VPN Windscribe: Fast & Secure"
+PRODUCT_SUFFIX = {"ios": "(iOS App)", "tvos": "(tvOS App)"}
 SELECT_TIMEOUT = 10
 # Organizer fetches a signature at most once per Xcode session, so a row that
 # writes nothing within FIRST_WRITE is already current.
 FIRST_WRITE = 6
+FRESH_HOURS = 6
 DOWNLOAD_TIMEOUT = 30
 DOWNLOAD_QUIET = 2
 
@@ -369,10 +371,11 @@ async function rows(query, max_depth = 4, timeout_ms = 20000) {
 async function byId(id) {
   return (await rows(id)).filter(r => r.id && r.id.startsWith(id));
 }
-async function menuOf(id) {
+async function menuOf(id, query = "AXMenuItem") {
   // An open pop-up's menu sits under it in the tree; a query keeps matches and their ancestors.
-  // Pop-up (depth 4) > AXMenu > AXMenuItem.
-  const all = await rows("AXMenuItem", 6, 60000);
+  // Query by the wanted title where possible: "AXMenuItem" also matches the hundreds of items in
+  // Xcode's menu bar, and that read can run out of time or elements before reaching the pop-up.
+  const all = await rows(query, 7, 60000);
   const at = all.findIndex(r => r.id === id);
   if (at < 0) return [];
   const items = [];
@@ -387,17 +390,26 @@ async function pick(id, label, settle) {
   const [popup] = await byId(id);
   if (!popup) return {id, missing: true};
   if (labels && labels.includes(popup.value)) return {id, value: popup.value, changed: false};
+  // Without a label the goal is the "All …" choice; nothing to do when it already shows.
+  if (!labels && (popup.value || "").startsWith("All ")) return {id, value: popup.value, changed: false};
   await app.click(popup.token);
   // The menu can take a moment to appear in the tree, more so right after the list reloads.
-  let items = [];
-  for (let attempt = 0; attempt < 4 && !items.length; attempt++) {
+  // Without a label the goal is the "All …" choice, the first item on every filter but the period.
+  const queries = labels || ["All "];
+  const matches = i => labels ? labels.includes(i.label) : i.label.startsWith("All ");
+  let target = null;
+  for (let attempt = 0; attempt < 4 && !target; attempt++) {
     await cua.sleep(700 + attempt * 800);
-    items = await menuOf(id);
+    for (const q of queries) {
+      target = (await menuOf(id, q)).find(matches);
+      if (target) break;
+    }
   }
-  // Without a label take the first item, which is the "All …" choice on every filter but the period.
-  const target = labels ? items.find(i => labels.includes(i.label)) : items[0];
   if (!target || target.label === popup.value) {
+    // Only a full read can tell a missing item from a menu that never showed up.
+    const items = target ? [] : await menuOf(id);
     await app.pressKey("escape");
+    if (!target && !items.length) throw new Error("could not read the menu of " + id);
     if (!target) throw new Error("no menu item " + (labels || "(first)") + " in " + id + ": " + items.map(i => i.label).join(", "));
     return {id, value: popup.value, changed: false};
   }
@@ -492,10 +504,38 @@ class Organizer:
             self.call("end_session", {"session": self.session})
 
     def select_product(self, platform):
-        return self.js(f"return await pick({json.dumps(PRODUCT_POPUP)}, {json.dumps(PRODUCT_ITEMS[platform])}, 6000);")
+        return self.js(f"""
+            const name = {json.dumps(PRODUCT_NAME)};
+            const suffixed = name + " " + {json.dumps(PRODUCT_SUFFIX[platform])};
+            const wantIOS = {json.dumps(platform == "ios")};
+            async function current() {{
+              const [popup] = await byId({json.dumps(PRODUCT_POPUP)});
+              const isIOS = (await byId({json.dumps(PLATFORM_FILTER)})).length > 0;
+              return {{value: popup ? popup.value : null, isIOS}};
+            }}
+            let now = await current();
+            if (now.value && now.value.startsWith(name) && now.isIOS === wantIOS) return {{value: now.value, changed: false}};
+            // The bare name is only a candidate when it isn't the app already selected.
+            const candidates = now.value === name ? [suffixed] : [suffixed, name];
+            await pick({json.dumps(PRODUCT_POPUP)}, candidates, 6000);
+            now = await current();
+            if (!now.value || !now.value.startsWith(name) || now.isIOS !== wantIOS)
+              throw new Error("product pop-up shows " + now.value + " with " + (now.isIOS ? "iOS" : "tvOS") + " filters");
+            return {{value: now.value, changed: true}};
+        """, timeout_ms=120000)
 
-    def reset_filters(self):
+    def reset_filters(self, attempts=3):
         """Period to two weeks, products, destinations and distributions to "All". Version and build are per release."""
+        for attempt in range(1, attempts + 1):
+            try:
+                return self._reset_filters()
+            except RuntimeError as error:
+                if attempt == attempts:
+                    raise
+                print(f"filters: retrying after {error}", flush=True)
+                self.js('await app.pressKey("escape"); await cua.sleep(1000);')
+
+    def _reset_filters(self):
         return self.js(f"""
             const log = [await pick({json.dumps(TIME_PERIOD)}, "Last Two Weeks", 6000)];
             for (const f of await byId({json.dumps(FILTER_PREFIX)})) {{
@@ -506,21 +546,23 @@ class Organizer:
         """, timeout_ms=120000)
 
     def select_version(self, version, attempts=3):
-        """Pick one release, all of its builds. False when Organizer doesn't list the version.
+        """Pick one release, all of its builds. "ok", "missing" (not in the menu) or "failed".
 
-        The driver now and then refuses a click into the pop-up's menu window, so a
-        failure is retried; only a version missing from the menu is a skip.
+        The driver now and then refuses a click or reads the menu before it appears, so a
+        failure is retried; one that persists is reported rather than ending the run.
         """
         for attempt in range(1, attempts + 1):
             try:
                 self._select_version(version)
-                return True
+                return "ok"
             except RuntimeError as error:
                 if "no menu item" in str(error):
                     print(f"{version}: not in Organizer's version menu, skipped", flush=True)
-                    return False
+                    return "missing"
                 if attempt == attempts:
-                    raise
+                    print(f"{version}: could not be selected ({error}), skipped", flush=True)
+                    self.js('await app.pressKey("escape"); await cua.sleep(1000);')
+                    return "failed"
                 print(f"{version}: retrying after {error}", flush=True)
                 self.js('await app.pressKey("escape"); await cua.sleep(1000);')
 
@@ -602,7 +644,7 @@ def walk(organizer, platform, label, max_rows):
     name = organizer.first_row()
     while name and len(visited) < max_rows:
         downloaded = wait_for_download(platform, mark)
-        visited.append(name)
+        visited.append((name, downloaded))
         print(f"{label} {len(visited):3}: {name}{'' if downloaded else '  (no new data)'}", flush=True)
         moved = None
         # The last row ignores Down; one retry tells that apart from a dropped key press.
@@ -624,18 +666,36 @@ def cmd_refresh(args):
     if not os.path.exists(driver):
         sys.exit("cua-driver not found: install it from https://cua.ai/docs/cua-driver, then run `cua-driver permissions grant`")
     organizer = Organizer(driver)
+    failed, visited = [], []
     try:
         organizer.open()
         for platform in args.platforms:
             organizer.select_product(platform)
             organizer.reset_filters()
             for version in releases(platform, args.releases):
-                if not organizer.select_version(version):
+                result = organizer.select_version(version)
+                if result == "failed":
+                    failed.append(f"{platform} {version}")
+                if result != "ok":
                     continue
-                walk(organizer, platform, f"{platform} {version}", args.max_rows)
+                visited += walk(organizer, platform, f"{platform} {version}", args.max_rows)
     finally:
         organizer.close()
-    return 0
+    # A point fetched earlier in the same Xcode session reports no new download, so judge
+    # freshness by Apple's refresh time in the cache rather than by this run's writes.
+    recent = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=FRESH_HOURS)
+    fresh = sum(1 for platform in args.platforms for p in load_points(platform) if p["refreshed"] and p["refreshed"] >= recent)
+    print(f"refresh: {len(visited)} crash points selected, {fresh} with data from the last {FRESH_HOURS}h", flush=True)
+    status = 0
+    if failed:
+        print(f"refresh: not covered, run again: {', '.join(failed)}", flush=True)
+        status = 1
+    # Organizer serves most points from cache for a long-running Xcode session (2026-W44:
+    # 62 of 64 after 11 days); a restart makes it fetch again.
+    if visited and fresh < len(visited) / 2:
+        print("refresh: Organizer served mostly cached data. Quit and reopen Xcode, then run refresh again.", flush=True)
+        status = 1
+    return status
 
 
 def cmd_status(args):

@@ -8,7 +8,7 @@ Team-facing overview: [Crash Triage](https://app.notion.com/p/3ff3486d7afd816c9a
 
 A scheduled agent runs this every Monday by following [WEEKLY.md](WEEKLY.md). The steps below are the same routine for a person doing it by hand.
 
-1. **Refresh Organizer.** `scripts/crashes.py refresh` opens Xcode → Organizer → Crashes and, for iOS then tvOS, shows the last two weeks of each of the last 3 releases in turn, across all builds, products and distributions, then selects every row. Selecting a row is what makes Organizer download that signature's counts and logs; a signature nobody selects keeps its old numbers. It takes about 10 seconds per row, around 10 minutes in all, and Organizer must be left alone while it runs.
+1. **Refresh Organizer.** Quit and reopen Xcode first: Organizer reuses crash data it already fetched in the same Xcode session. Then `scripts/crashes.py refresh` opens Xcode → Organizer → Crashes and, for iOS then tvOS, shows the last two weeks of each of the last 3 releases in turn, across all builds, products and distributions, then selects every row. Selecting a row is what makes Organizer download that signature's counts and logs; a signature nobody selects keeps its old numbers. It takes about 10 seconds per row, around 10 minutes in all, and Organizer must be left alone while it runs.
    Without Cua Driver, do the same by hand: those filters, then click through the list.
 2. **Check freshness.** `scripts/crashes.py status` exits non-zero if the cache is more than 7 days old.
 3. **Generate the report.** `scripts/crashes.py report -o docs/crashes/LATEST.md`

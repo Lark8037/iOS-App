@@ -25,9 +25,9 @@ Touch only `docs/crashes/`. Never change app code, close issues or merge anythin
 
 ## 3. Refresh Organizer
 
-`python3 scripts/crashes.py refresh`. It takes 10–15 minutes and prints one line per crash point.
+First quit and reopen Xcode (`osascript -e 'tell application "Xcode" to quit'`, wait for it to exit, then `open -a Xcode`). Organizer serves crash data it already fetched in the same Xcode session, so a long-running Xcode hands back last week's numbers. Then run `python3 scripts/crashes.py refresh`. It takes 10–15 minutes and prints one line per crash point, then a summary line.
 
-Check that every release ended with either `selected N crash points` or `no crashes in the last two weeks`. A release that only says it was skipped, or a run that stops on an error, means part of the data is stale: run `refresh` once more before carrying on, and mention it in the MR if it fails again.
+Check that every release ended with either `selected N crash points` or `no crashes in the last two weeks`, and that the run exited 0. It exits 1 when a release couldn't be selected (`not covered, run again`) or when most points came back from cache (`served mostly cached data`). Either way, restart Xcode and run `refresh` once more before carrying on, and mention it in the MR if it fails again.
 
 If it fails (Xcode not starting, a control not found after an Xcode update), don't try to fix the script in this run. Note the error for the notification and continue: `status` in step 4 says how stale the data is.
 
