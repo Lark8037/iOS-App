@@ -6,8 +6,10 @@ variables:
   XCODE_VERSION: "26.6"
 
 default:
+  # The runner tag must match XCODE_VERSION. Golden Gate runners (`xcode27`) cannot run Xcode 26.
   tags:
     - arm64
+    - xcode26
   before_script:
     - export LANG=en_US.UTF-8
     - export LC_ALL=en_US.UTF-8
