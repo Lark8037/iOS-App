@@ -319,10 +319,37 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
         }
     }
 
+    func testEmptyOpenVPNTemplateFailsInsteadOfCrashing() async {
+        await assertOpenVPNTemplateIsRejected("")
+    }
+
+    func testSingleLineOpenVPNTemplateFailsInsteadOfCrashing() async {
+        await assertOpenVPNTemplateIsRejected("client")
+    }
+
+    func testShortOpenVPNTemplateWithoutX509FailsInsteadOfCrashing() async {
+        await assertOpenVPNTemplateIsRejected("client\nproto udp\nremote 192.0.2.1 443")
+    }
+
+    func testOpenVPNTemplateGetsEndpointAndX509Lines() async throws {
+        let fileDatabase = MockFileDatabase()
+        let template = ["client", "dev tun", "nobind", "persist-key", "persist-tun", "<ca>", "</ca>"].joined(separator: "\n")
+        try await fileDatabase.saveFile(data: Data(template.utf8), path: FilePaths.openVPN)
+        let sut = makeSUT(fileDatabase: fileDatabase)
+
+        let configuration = try await buildOpenVPNConfig(sut)
+        let lines = String(decoding: configuration.data, as: UTF8.self).components(separatedBy: "\n")
+
+        XCTAssertEqual(lines[2], "proto udp")
+        XCTAssertEqual(lines[3], "remote 198.51.100.1 443")
+        XCTAssertEqual(lines[4], "verify-x509-name test-x509 name")
+    }
+
     private func makeSUT(
         servers: [ServerMachineModel]? = nil,
         forcedServer: String? = nil,
-        pinnedServer: String? = nil
+        pinnedServer: String? = nil,
+        fileDatabase: FileDatabase = MockFileDatabase()
     ) -> ConfigurationsManager {
         let preferences = MockPreferences()
         preferences.mockPrivacyPopupAccepted = true
@@ -382,11 +409,15 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
             username: "dXNlcg==",
             password: "cGFzc3dvcmQ="
         )
+        credentialsRepository.openVPNCrendentials = ServerCredentialsModel(
+            username: "dXNlcg==",
+            password: "cGFzc3dvcmQ="
+        )
 
         return ConfigurationsManager(
             logger: MockLogger(),
             keychainDb: ConfigurationsManagerAccessKeyChainDatabase(),
-            fileDatabase: MockFileDatabase(),
+            fileDatabase: fileDatabase,
             advanceRepository: advanceRepository,
             wgRepository: ConfigurationsManagerAccessWireguardConfigRepository(),
             wgCredentials: MockWgCredentials(),
@@ -438,6 +469,40 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
             )
         )
         return try XCTUnwrap(configuration as? IKEv2VPNConfiguration)
+    }
+
+    private func buildOpenVPNConfig(_ sut: ConfigurationsManager) async throws -> OpenVPNConfiguration {
+        let configuration = try await sut.buildConfig(
+            location: "101",
+            proto: VPNProtocolType.udp.identifier,
+            port: "443",
+            userSettings: VPNUserSettings(
+                killSwitch: false,
+                allowLan: false,
+                isRFC: false,
+                isCircumventCensorshipEnabled: false,
+                onDemandRules: []
+            )
+        )
+        return try XCTUnwrap(configuration as? OpenVPNConfiguration)
+    }
+
+    private func assertOpenVPNTemplateIsRejected(
+        _ template: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let fileDatabase = MockFileDatabase()
+        try? await fileDatabase.saveFile(data: Data(template.utf8), path: FilePaths.openVPN)
+        let sut = makeSUT(fileDatabase: fileDatabase)
+
+        do {
+            _ = try await buildOpenVPNConfig(sut)
+            XCTFail("Expected the template to be rejected", file: file, line: line)
+        } catch VPNConfigurationErrors.invalidServerConfig {
+        } catch {
+            XCTFail("Unexpected error: \(error)", file: file, line: line)
+        }
     }
 }
 

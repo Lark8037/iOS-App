@@ -157,6 +157,8 @@ class EmergencyRepositoryImpl: EmergencyRepository {
         guard let stringData = String(data: configInfo.serverConfig, encoding: String.Encoding.utf8),
               !stringData.isEmpty else { throw RepositoryError.missingServerConfig }
         var lines = stringData.components(separatedBy: "\n")
+        // proto and remote are inserted at indexes 2 and 3 when the template lacks them.
+        guard lines.count >= 2 else { throw RepositoryError.missingServerConfig }
         let protoLine = "proto \(configInfo.protocolName.lowercased())"
         let remoteLine = "remote \(configInfo.ip) \(configInfo.port)"
         var configFound = false

@@ -318,6 +318,12 @@ extension ConfigurationsManager {
                    trimmed.starts(with: "<i5>") ||
                    trimmed.starts(with: "</i5>")
         }
+        // The proto, remote and x509 lines are inserted at fixed positions up to index 4, so an empty or
+        // truncated template can't hold them and isn't a usable server config.
+        guard lines.count >= 4 else {
+            logger.logE("ConfigurationsManager", "OpenVPN server config has only \(lines.count) lines.")
+            throw VPNConfigurationErrors.invalidServerConfig
+        }
         var configFound = false
         var x509Found = false
         for (index, line) in lines.enumerated() {
