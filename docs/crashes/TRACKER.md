@@ -22,12 +22,16 @@ FileHandle seek/write/close raising Objective-C exceptions on the logger's appen
 
 3.15.1 (5420) ships !1562 (cherry-picked as `afdeeb84`) but **not !1616**. The `FileLoggerImpl` functions below no longer exist in that build, so these exact signatures should stop. The same `seekToEndOfFile()` / `write(_:)` / `closeFile()` calls now live in `FileLogSegmentStore` (lines 147–149), so expect a new signature there until !1616 ships. Add it to this family when it appears.
 
+**2026-W44:** that signature arrived. `FileLogSegmentWriter.append` → `-[NSConcreteFileHandle writeData:]` (FileLogSegmentStore.swift:149) throws in both the app and WireGuardTunnel on 3.15.1 (5420). !1616 replaces these calls; ship it to stop this.
+
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
 | `J9cuDaCmIEsnKwzn10xng` | App | `FileLoggerImpl.flushLogBuffer(completion:)` (FileLoggerImpl.swift:265) | fixed | 3.15.1 (5420) | !1562 (code removed); !1616 not shipped |
 | `BenjicgTYFG2PBYrFOcqJX` | WireGuardTunnel | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:304) | fixed | 3.15.1 (5420) | !1562 (code removed); !1616 not shipped |
 | `Ccb_V6YX1MQPWgendwVXfd` | PacketTunnel | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:307) | fixed | 3.15.1 (5420) | !1562 (code removed); !1616 not shipped |
 | `DaKSp1JtCefmSCk9CMPCdV` | HomeWidget | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:304), `-[NSConcreteFileHandle writeData:]` exception | fixed | 3.15.1 (5420) | Same exception in the widget process; triaged 2026-W43 |
+| `CkRmKmHIy-sCxUQPW_Unht` | App | `FileLogSegmentWriter.append(_:to:)` (FileLogSegmentStore.swift:149), `writeData:` exception | fix-merged | | New in 3.15.1 (5420); fixed on `main` by !1616, not yet shipped; Triaged 2026-W44 |
+| `B-E09zkeLgm5qBPcV8DIFb` | WireGuardTunnel | Same in the tunnel's logger | fix-merged | | New in 3.15.1 (5420); !1616 not yet shipped; Triaged 2026-W44 |
 
 ### B. Realm migration invalid property
 
@@ -55,6 +59,7 @@ Main thread idle in `mach_msg2_trap` under PlugInKit/NSExtensionMain with no app
 | `HvmPjSeAl-DwM_EUd3lUH` | PacketTunnel | PlugInKit (unsymbolicated) + 103980 | investigating | | As above |
 | `DVrOK28urfVJTD_sXnjUA3` | PacketTunnel | PlugInKit (unsymbolicated) + 98392 | investigating | | As above |
 | `CP2EUO4Xf09LRdGbF_XQuD` | PacketTunnel | PlugInKit (unsymbolicated) + 106128 | investigating | | As above |
+| `DbHZNhlkaU76YbRc9S64Dz` | PacketTunnel | `-[PKService runUsingServiceListener:]` + 336 (PKService.m:219) | investigating | | Same main-thread idle SIGABRT on iOS 17.7; Triaged 2026-W44 |
 
 ### D. PacketTunnel Go-wait SIGABRT
 
@@ -80,6 +85,8 @@ Triggered thread waiting in the Go runtime while another thread runs `runtime.ex
 
 Apple splits this one crash across several signatures named after unrelated frames on other threads.
 
+**Fix in review: !1681** (2026-10-26). A template too short for the fixed inserts now throws `invalidServerConfig`, so the connect fails over instead of crashing. Set the rows to `fix-merged` when it merges and to `fixed` with the first release that ships it.
+
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
 | `RJZiIZgpKXH6EuQ6iW4bl` | App | `ConfigurationsManager.editOpenVPNConfig` → `Array.insert(_:at:)` | open | | Triaged 2026-W43 |
@@ -88,6 +95,9 @@ Apple splits this one crash across several signatures named after unrelated fram
 | `C0gTzLa_neVn3KtHMAOmEx` | App | Same; Apple names it `swix::connection::send_and_await_reply` | open | | Triaged 2026-W43 |
 | `DLv6v_kVaI3SezmMxhpnMD` | App | Same; Apple names it `-[UIEventFetcher threadMain]` | open | | Triaged 2026-W43 |
 | `J3hvCSjfrM_vk4G5Zesu` | App | Same; Apple names it `wsnet::DnsResolver_cares::run()` | open | | Triaged 2026-W43 |
+| `1WwuvepCLu5wH_JRfvGto` | App | Same; Apple names it `runtime.pthread_cond_timedwait_relative_np_trampoline` | open | | Triaged 2026-W44 |
+| `CEIEbTpzq_ee4V3W9x_ZqV` | App | Same; Apple names it `wsnet::WSNet_impl::WSNet_impl()` lambda | open | | Triaged 2026-W44 |
+| `DeTmi_IXuEoyZfHKp8dvOW` | App | Same; Apple names it `wsnet::DnsResolver_cares` invoke | open | | Triaged 2026-W44 |
 
 ### G. Server and location list inconsistencies
 
@@ -104,6 +114,7 @@ The legacy UIKit server, location and favourites lists (`ExpyTableView`) get out
 | `BiqaeNTWq2LKhXowtWzcJ6` | App | Index out of range in `ServerListTableViewDataSourceImpl.tableView(_:expandableCellForSection:)` (ServerListTableViewDataSource+Delegate.swift:255) | open | | Triaged 2026-W43 |
 | `DdatH0BhzswymtNiDooGom` | App | Index out of range in `LocationsListTableViewDataSourceImpl.tableView(_:cellForRowAt:)` (LocationsListTableViewDelegate.swift:197) | open | | Triaged 2026-W43 |
 | `CRf2YRrJBl7RM_vHdVeIhk` | App | Auto Layout exception in `BaseNodeCell.updateLayout()` (BaseNodeCell.swift:192) from the favourites list | open | | Triaged 2026-W43 |
+| `BaZolSh1sicNoN7_-2jWd7` | App | SIGILL in Swift generic metadata lookup inside `MainViewController.reloadLocationsListTableView()` during a location search | open | | Legacy main screen only; Triaged 2026-W44 |
 
 ### H. Connect-error lookup on foreground
 
@@ -144,6 +155,20 @@ Uncaught exceptions with no frame of ours on the crashing thread, and unsymbolic
 | `qxUZzoKCCPJUzXff7Q1Wn` | App | Uncaught exception in a libdispatch block (thread 5) | open | | Triaged 2026-W43 |
 | `BTnvtV5Sq4E4piwpE3rbju` | App | UIKit exception on the main run loop, unsymbolicated | open | | iOS 15.7; triaged 2026-W43 |
 | `tanDShNvpdyl28yv6yxX4` | App | UIKit exception on the main run loop, unsymbolicated | open | | iOS 16.6; triaged 2026-W43 |
+| `BDki_zdrZhfWTL6FHZgebp` | App | Uncaught exception in a libdispatch block (thread 5) | open | | Main thread was presenting the main view (`WindowSetupServiceImpl.presentMainView`); Triaged 2026-W44 |
+| `py2LwETjjHQxONVjN945M` | App | Uncaught exception in `_dispatch_client_callout` (thread 9) | open | | Triaged 2026-W44 |
+| `DmsTL4josQQGsQZMuQG5BA` | WireGuardTunnel | Uncaught exception in a libdispatch block (thread 2) | open | | Triaged 2026-W44 |
+| `CbuuI9h7lLlFzQIUKSPzm` | App | SIGSEGV inside Swift Concurrency, unsymbolicated | open | | 3.15.1 on iOS 15.1; Triaged 2026-W44 |
+| `DFILnfdbz9zhgfgYMKX09X` | App | Heap corruption detected while Observation tracks an access (`_xzm_corruption_detected`) | open | | The corruption happened earlier, elsewhere; Triaged 2026-W44 |
+| `DK12y_26mCZaMEpVOAweHZ` | PacketTunnel | RunningBoardServices "Application Triggered Fault" on a dispatch queue | open | | System assertion in the extension; Triaged 2026-W44 |
+
+### M. Plan upgrade layout constraints
+
+SnapKit's `equalToSuperview()` asserts when `PlanUpgradeViewController.layoutSubsriptionDeepNoteView()` runs on rotation (`viewWillTransition` → `updateViewSpacing`, PlanUgradeViewController+UI.swift:302) while the view isn't in a superview yet.
+
+| Signature | Process | Crash point | Status | Fixed in | MR / notes |
+| --- | --- | --- | --- | --- | --- |
+| `C6h9F7Dq8hJZAH2AzFBkB` | App | `ConstraintMakerRelatable.equalToSuperview` assertion ← `PlanUpgradeViewController.layoutSubsriptionDeepNoteView()` | open | | Triaged 2026-W44 |
 
 ### X. External / out of scope
 
