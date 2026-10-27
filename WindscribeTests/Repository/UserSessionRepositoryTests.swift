@@ -345,13 +345,64 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
         XCTAssertEqual(lines[4], "verify-x509-name test-x509 name")
     }
 
+    func testFailedWireguardBuildPreservesInstalledNodeIdentity() async {
+        let preferences = MockPreferences()
+        preferences.mockLastNodeId = 987
+        let sut = makeSUT(preferences: preferences, credentialError: Errors.noResponse)
+        let settings = VPNUserSettings(killSwitch: false, allowLan: true, isRFC: true,
+                                       isCircumventCensorshipEnabled: false, onDemandRules: nil)
+
+        do {
+            _ = try await sut.buildConfig(location: "101", proto: "WireGuard", port: "443", userSettings: settings)
+            XCTFail("Credential failure should prevent configuration installation")
+        } catch {
+            XCTAssertEqual(error as? Errors, .noResponse)
+        }
+        XCTAssertEqual(preferences.getLastNodeId(), 987)
+    }
+
+    func testCancelledWireguardBuildPreservesInstalledNodeIdentity() async {
+        let preferences = MockPreferences()
+        preferences.mockLastNodeId = 987
+        let sut = makeSUT(preferences: preferences, credentialError: CancellationError())
+        let settings = VPNUserSettings(killSwitch: false, allowLan: true, isRFC: true,
+                                       isCircumventCensorshipEnabled: false, onDemandRules: nil)
+
+        do {
+            _ = try await sut.buildConfig(location: "101", proto: "WireGuard", port: "443", userSettings: settings)
+            XCTFail("Cancelled configuration must not replace installed identity")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertEqual(preferences.getLastNodeId(), 987)
+    }
+
+    func testFailedStaticAndCustomBuildsPreserveInstalledNodeIdentity() async {
+        for target: ConnectionTargetType in [.staticIP, .custom] {
+            let preferences = MockPreferences()
+            preferences.mockLastNodeId = 987
+            let sut = makeSUT(preferences: preferences, connectionTargetType: target)
+            let settings = VPNUserSettings(killSwitch: false, allowLan: true, isRFC: true,
+                                           isCircumventCensorshipEnabled: false, onDemandRules: nil)
+
+            do {
+                _ = try await sut.buildConfig(location: "101", proto: "WireGuard", port: "443", userSettings: settings)
+                XCTFail("Missing profile should fail the build")
+            } catch {
+                XCTAssertEqual(preferences.getLastNodeId(), 987)
+            }
+        }
+    }
+
     private func makeSUT(
         servers: [ServerMachineModel]? = nil,
         forcedServer: String? = nil,
         pinnedServer: String? = nil,
-        fileDatabase: FileDatabase = MockFileDatabase()
+        fileDatabase: FileDatabase = MockFileDatabase(),
+        preferences: MockPreferences = MockPreferences(),
+        connectionTargetType: ConnectionTargetType = .server,
+        credentialError: Error? = nil
     ) -> ConfigurationsManager {
-        let preferences = MockPreferences()
         preferences.mockPrivacyPopupAccepted = true
 
         let servers = servers ?? [makeServer(id: 1, hostname: "pro-location-001.windscribe.com")]
@@ -385,7 +436,7 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
         )
 
         let locationsManager = MockLocationsManager()
-        locationsManager.mockConnectionTargetType = .server
+        locationsManager.mockConnectionTargetType = connectionTargetType
         locationsManager.mockLocation = (location, datacenter)
 
         let userSessionRepository = MockUserSessionRepository()
@@ -419,7 +470,7 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
             keychainDb: ConfigurationsManagerAccessKeyChainDatabase(),
             fileDatabase: fileDatabase,
             advanceRepository: advanceRepository,
-            wgRepository: ConfigurationsManagerAccessWireguardConfigRepository(),
+            wgRepository: ConfigurationsManagerAccessWireguardConfigRepository(error: credentialError),
             wgCredentials: MockWgCredentials(),
             preferences: preferences,
             locationsManager: locationsManager,
@@ -514,7 +565,15 @@ private final class ConfigurationsManagerAccessKeyChainDatabase: KeyChainDatabas
 }
 
 private final class ConfigurationsManagerAccessWireguardConfigRepository: WireguardConfigRepository {
-    func getCredentials(request _: WireguardConfigRequest) async throws {}
+    private let error: Error?
+
+    init(error: Error? = nil) {
+        self.error = error
+    }
+
+    func getCredentials(request _: WireguardConfigRequest) async throws {
+        if let error { throw error }
+    }
 }
 
 private final class ConfigurationsManagerAccessIPRepository: IPRepository {
@@ -523,7 +582,7 @@ private final class ConfigurationsManagerAccessIPRepository: IPRepository {
     let currentIp = CurrentValueSubject<String?, Never>(nil)
 
     func getIp() async throws {}
-    func getIp(usePingTest: Bool) async throws {}
+    func getIp(useTunnelTest: Bool) async throws {}
 }
 
 private final class ConfigurationsManagerAccessBridgeApiRepository: BridgeApiRepository {
