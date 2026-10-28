@@ -714,6 +714,99 @@ final class FileLoggerTests: XCTestCase {
         }
     }
 
+    func testClearLogsRemovesEveryProcessSegmentAndLegacyArchive() async throws {
+        try await withTemporaryDirectory { directory in
+            let timestamp: TimeInterval = 1_700_000_000
+            let legacyLogURL = directory.appendingPathComponent(
+                LegacyLogArchive.sourceFileName
+            )
+            try "legacy".write(to: legacyLogURL, atomically: true, encoding: .utf8)
+
+            let appLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .app,
+                now: { timestamp }
+            )
+            let tunnelLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .packetTunnel,
+                now: { timestamp }
+            )
+            appLogger.logI("AppRecord", "app", flushImmediately: true)
+            tunnelLogger.logI("TunnelRecord", "tunnel", flushImmediately: true)
+            XCTAssertEqual(try LegacyLogArchive.files(in: directory).count, 1)
+            XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 1)
+            XCTAssertEqual(try segmentURLs(in: directory, process: .packetTunnel).count, 1)
+
+            try await appLogger.clearLogs()
+
+            XCTAssertTrue(try LegacyLogArchive.files(in: directory).isEmpty)
+            XCTAssertTrue(try segmentURLs(in: directory, process: .app).isEmpty)
+            XCTAssertTrue(try segmentURLs(in: directory, process: .packetTunnel).isEmpty)
+            let output = try await appLogger.getLogData()
+            XCTAssertFalse(output.contains("AppRecord"))
+            XCTAssertFalse(output.contains("TunnelRecord"))
+            XCTAssertFalse(output.contains("legacy"))
+        }
+    }
+
+    func testClearLogsDiscardsBufferedRecordsAndLoggerWritesAgain() async throws {
+        try await withTemporaryDirectory { directory in
+            let logger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .app,
+                now: { 1_700_000_000 }
+            )
+            logger.logI("BeforeClear", "flushed", flushImmediately: true)
+            logger.logI("BufferedBeforeClear", "still buffered")
+
+            try await logger.clearLogs()
+            logger.logI("AfterClear", "new record", flushImmediately: true)
+
+            let output = try await logger.getLogData()
+            let modules = try jsonRecords(from: output).compactMap { $0["mod"] }
+            XCTAssertFalse(modules.contains("BeforeClear"))
+            XCTAssertFalse(modules.contains("BufferedBeforeClear"))
+            XCTAssertTrue(modules.contains("AfterClear"))
+            XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 1)
+        }
+    }
+
+    func testExtensionWriterRecreatesSegmentRemovedByHostClear() async throws {
+        try await withTemporaryDirectory { directory in
+            let timestamp: TimeInterval = 1_700_000_000
+            let appLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .app,
+                now: { timestamp }
+            )
+            let tunnelLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .packetTunnel,
+                now: { timestamp }
+            )
+            tunnelLogger.logI("TunnelBeforeClear", "old", flushImmediately: true)
+            let removedSegment = try XCTUnwrap(
+                segmentURLs(in: directory, process: .packetTunnel).first
+            )
+
+            try await appLogger.clearLogs()
+            tunnelLogger.logI("TunnelAfterClear", "first", flushImmediately: true)
+            tunnelLogger.logI("TunnelAfterClear", "second", flushImmediately: true)
+
+            let segments = try segmentURLs(in: directory, process: .packetTunnel)
+            XCTAssertEqual(segments.count, 1)
+            XCTAssertNotEqual(segments.first, removedSegment)
+            let output = try await appLogger.getLogData()
+            let records = try jsonRecords(from: output)
+            XCTAssertFalse(records.contains { $0["mod"] == "TunnelBeforeClear" })
+            XCTAssertEqual(
+                records.filter { $0["mod"] == "TunnelAfterClear" }.compactMap { $0["msg"] },
+                ["first", "second"]
+            )
+        }
+    }
+
     func testConcurrentCallsProduceAllRecords() async throws {
         try await withTemporaryDirectory { directory in
             let logger = FileLoggerImpl(
@@ -1033,6 +1126,8 @@ private final class BlockingLogSegmentWriter: LogSegmentWriting, @unchecked Send
         retainingAtMost _: Int
     ) throws {}
 
+    func removeAllSegments() throws {}
+
     func waitForFirstAppend() -> Bool {
         firstAppendStarted.wait(timeout: .now() + 5) == .success
     }
@@ -1084,6 +1179,10 @@ private final class FailingLogSegmentWriter: LogSegmentWriting, @unchecked Senda
 
     func removeClosedSegments(olderThan cutoff: TimeInterval, retainingAtMost maximumBytes: Int) throws {
         try store.removeClosedSegments(olderThan: cutoff, retainingAtMost: maximumBytes)
+    }
+
+    func removeAllSegments() throws {
+        try store.removeAllSegments()
     }
 }
 

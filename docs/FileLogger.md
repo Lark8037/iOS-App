@@ -578,6 +578,12 @@ Maintenance is limited to time-based segment creation and deletion. There is no 
 
 Each writer schedules an expired FIFO sweep when it initializes and repeats it whenever it creates or rotates a segment. After export returns its artifact, background cleanup also removes expired segments across every process directory, so cleanup does not depend on an extension launching. All paths use `LogRetention.duration`; correctness does not depend on parsing record contents to decide whether a closed time-bucketed segment has expired.
 
+### User-initiated clear
+
+Help offers **Clear Debug Log** on iOS (Neo and legacy Help screens) and tvOS Preferences, behind a confirmation alert. `FileLogger.clearLogs()` runs on the host writer queue: it drops buffered records and the active segment, then removes every process directory's `.wslg` segments and every `legacy-windscribe-*.log` archive (plus an unclaimed `windscribe.log`). Process directories themselves remain. Removal attempts every file and reports the first failure, so one locked file does not keep the rest.
+
+A running extension is not signalled. Its next append to a removed active segment fails to open the missing file; because a missing file cannot hold a partial frame, the writer creates a fresh segment and writes that batch once. A batch already being written when the file is unlinked can be lost, which is acceptable for a user-requested deletion.
+
 WSNet verbose generation is enabled only by `Env.isDebug`, which is derived from `#if DEBUG`. `FileLoggerImpl.logWSNet` also rejects decoded `.debug` records in non-`DEBUG` builds, so an unexpected library callback cannot bypass the application logger's release-level protection.
 
 ## Component dependencies

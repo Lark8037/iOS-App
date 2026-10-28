@@ -64,3 +64,8 @@
 "This setting applies to Stealth and Wstunnel protocol only" = "This setting applies to Stealth and Wstunnel protocol only";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?";
 "SSL Error" = "SSL Error";
+"Clear Debug Log" = "Clear Debug Log";
+"Clear Debug Log?" = "Clear Debug Log?";
+"This permanently deletes the debug log stored on this device." = "This permanently deletes the debug log stored on this device.";
+"Debug log cleared" = "Debug log cleared";
+"Unable to clear the debug log" = "Unable to clear the debug log";

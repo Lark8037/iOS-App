@@ -58,6 +58,7 @@ final class FileLoggerImpl: FileLogger, @unchecked Sendable {
 
     private var writer: SegmentedLogWriter?
     private var exporter: JSONLogExporter?
+    private var segmentReader: FileLogSegmentReader?
 
     // MARK: - Initializer
 
@@ -153,6 +154,15 @@ final class FileLoggerImpl: FileLogger, @unchecked Sendable {
         return try String(contentsOf: artifact.url, encoding: .utf8)
     }
 
+    func clearLogs() async throws {
+        guard let writer, let segmentReader, let logDirectory else { return }
+
+        try await writer.clear {
+            try segmentReader.removeAllSegments()
+            try LegacyLogArchive.removeAll(in: logDirectory)
+        }
+    }
+
     func logDeviceInfo() {
         let currentDevice = UIDevice.current
         let deviceInfo = [
@@ -204,6 +214,7 @@ final class FileLoggerImpl: FileLogger, @unchecked Sendable {
 #endif
         writer = segmentedWriter
         let segmentReader = FileLogSegmentReader(baseURL: directory)
+        self.segmentReader = segmentReader
         let metadata = AppLogMetadataProvider(
             schemaVersion: 1,
             appVersion: Bundle.main.releaseVersionNumber ?? "unknown",

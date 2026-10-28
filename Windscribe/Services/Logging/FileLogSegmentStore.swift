@@ -46,6 +46,13 @@ enum LegacyLogArchive {
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// Removes every archived legacy log and any unclaimed legacy source file.
+    static func removeAll(in directory: URL) throws {
+        let sourceURL = directory.appendingPathComponent(sourceFileName)
+        let urls = try files(in: directory) + [sourceURL]
+        try LogFileRemoval.removeEach(urls)
+    }
+
     static func timestamp(from url: URL) -> TimeInterval? {
         let components = url.deletingPathExtension().lastPathComponent.split(separator: "-")
         guard components.count >= 4,
@@ -54,6 +61,24 @@ enum LegacyLogArchive {
             return nil
         }
         return TimeInterval(components[2])
+    }
+}
+
+private enum LogFileRemoval {
+    /// Attempts every removal, treats an already missing file as removed and rethrows the first failure.
+    static func removeEach(_ urls: [URL]) throws {
+        var firstError: Error?
+        for url in urls {
+            do {
+                try FileManager.default.removeItem(at: url)
+            } catch {
+                guard FileManager.default.fileExists(atPath: url.path) else { continue }
+                firstError = firstError ?? error
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
     }
 }
 
@@ -82,6 +107,16 @@ private enum LogSegmentFileName {
             sequence: sequence,
             url: url
         )
+    }
+
+    static func removeAll(in directory: URL, process: LogProcess) throws {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+
+        let urls = try FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil
+        ).filter { parse(url: $0, process: process) != nil }
+        try LogFileRemoval.removeEach(urls)
     }
 }
 
@@ -164,6 +199,12 @@ final class FileLogSegmentWriter: LogSegmentWriting, @unchecked Sendable {
         try loadKnownSegmentsIfNeeded()
         removeExpiredSegments(olderThan: cutoff)
         removeSegments(exceeding: maximumBytes)
+    }
+
+    func removeAllSegments() throws {
+        // Reload from disk on next use so any file that could not be removed stays tracked.
+        knownSegments = nil
+        try LogSegmentFileName.removeAll(in: processDirectory, process: process)
     }
 
     // MARK: - Private Methods
@@ -318,6 +359,26 @@ struct FileLogSegmentReader: LogSegmentReading, Sendable {
                 }
                 try? FileManager.default.removeItem(at: url)
             }
+        }
+    }
+
+    // MARK: - Internal Methods
+
+    /// Removes every process's segments. Attempts all directories and rethrows the first failure.
+    func removeAllSegments() throws {
+        var firstError: Error?
+        for process in LogProcess.allCases {
+            do {
+                try LogSegmentFileName.removeAll(
+                    in: processDirectory(for: process),
+                    process: process
+                )
+            } catch {
+                firstError = firstError ?? error
+            }
+        }
+        if let firstError {
+            throw firstError
         }
     }
 

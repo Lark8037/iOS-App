@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "Anda tampaknya berada di jaringan yang sangat membatasi dan memblokir Windscribe. Gunakan fitur \"Koneksi Darurat\" di layar utama, lalu coba daftar atau masuk lagi. Jika masih tidak berhasil, hubungi kami.";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "Kami mendeteksi bahwa permintaan SSL mungkin dicegat di jaringan Anda. Ini bisa disebabkan oleh firewall yang dikonfigurasi di perangkat Anda, atau karena Windscribe diblokir oleh administrator jaringan Anda. Abaikan kesalahan SSL?";
 "SSL Error" = "Kesalahan SSL";
+"Clear Debug Log" = "Hapus Log Debug";
+"Clear Debug Log?" = "Hapus Log Debug?";
+"This permanently deletes the debug log stored on this device." = "Tindakan ini menghapus secara permanen log debug yang tersimpan di perangkat ini.";
+"Debug log cleared" = "Log debug dihapus";
+"Unable to clear the debug log" = "Tidak dapat menghapus log debug";

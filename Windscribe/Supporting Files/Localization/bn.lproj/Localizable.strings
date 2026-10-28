@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "মনে হচ্ছে আপনি এমন একটি অত্যন্ত সীমাবদ্ধ নেটওয়ার্কে আছেন যা Windscribe ব্লক করছে। প্রধান স্ক্রিনে \"Emergency Connect\" ফিচার ব্যবহার করুন এবং তারপর আবার সাইন আপ বা লগইন করার চেষ্টা করুন। সফল না হলে আমাদের সাথে যোগাযোগ করুন।";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "আমরা শনাক্ত করেছি যে আপনার নেটওয়ার্কে SSL অনুরোধগুলো বাধাপ্রাপ্ত হতে পারে। এটি আপনার ডিভাইসে কনফিগার করা ফায়ারওয়াল, অথবা আপনার নেটওয়ার্ক প্রশাসক দ্বারা Windscribe ব্লক করার কারণে হতে পারে। SSL ত্রুটিগুলো উপেক্ষা করবেন?";
 "SSL Error" = "SSL ত্রুটি";
+"Clear Debug Log" = "ডিবাগ লগ পরিষ্কার করুন";
+"Clear Debug Log?" = "ডিবাগ লগ পরিষ্কার করবেন?";
+"This permanently deletes the debug log stored on this device." = "এটি এই ডিভাইসে সংরক্ষিত ডিবাগ লগ স্থায়ীভাবে মুছে ফেলবে।";
+"Debug log cleared" = "ডিবাগ লগ পরিষ্কার করা হয়েছে";
+"Unable to clear the debug log" = "ডিবাগ লগ পরিষ্কার করা যায়নি";

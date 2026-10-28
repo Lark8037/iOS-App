@@ -1044,6 +1044,25 @@ enum TextsAsset {
             "Retry".localized
         }
 
+        static var clearLog: String {
+            "Clear Debug Log".localized
+        }
+
+        static var clearLogConfirmTitle: String {
+            "Clear Debug Log?".localized
+        }
+
+        static var clearLogConfirmMessage: String {
+            "This permanently deletes the debug log stored on this device.".localized
+        }
+
+        static var clearLogSuccess: String {
+            "Debug log cleared".localized
+        }
+
+        static var clearLogFailure: String {
+            "Unable to clear the debug log".localized
+        }
     }
 
     static var noNetworksAvailable: String {

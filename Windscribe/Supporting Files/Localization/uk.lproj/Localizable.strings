@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "Схоже, ви перебуваєте в дуже обмежувальній мережі, яка блокує Windscribe. Скористайтеся функцією \"Екстрене підключення\" на головному екрані, а потім спробуйте знову зареєструватися або ввійти. Якщо не вдасться, зв’яжіться з нами.";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "Ми виявили, що SSL-запити можуть перехоплюватися у вашій мережі. Це може бути пов’язано з брандмауером, налаштованим на вашому пристрої, або з тим, що Windscribe заблоковано адміністратором вашої мережі. Ігнорувати помилки SSL?";
 "SSL Error" = "Помилка SSL";
+"Clear Debug Log" = "Очистити журнал налагодження";
+"Clear Debug Log?" = "Очистити журнал налагодження?";
+"This permanently deletes the debug log stored on this device." = "Журнал налагодження, збережений на цьому пристрої, буде видалено назавжди.";
+"Debug log cleared" = "Журнал налагодження очищено";
+"Unable to clear the debug log" = "Не вдалося очистити журнал налагодження";

@@ -19,6 +19,7 @@ enum HelpMenuEntryType: Hashable {
     case link(icon: String, title: String, subtitle: String?, urlString: String)
     case navigation(icon: String, title: String, subtitle: String?, route: HelpRoute)
     case sendDebugLog(icon: String, title: String)
+    case clearDebugLog(icon: String, title: String)
     case communitySupport(redditURLString: String, discordURLString: String)
 }
 

@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "يبدو أنك على شبكة شديدة التقييد تحظر Windscribe. استخدم ميزة \"اتصال الطوارئ\" على الشاشة الرئيسية، ثم حاول التسجيل أو تسجيل الدخول مرة أخرى. إذا لم تنجح، فيرجى التواصل معنا.";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "اكتشفنا أن طلبات SSL قد يتم اعتراضها على شبكتك. قد يكون ذلك بسبب جدار حماية مُعد على جهازك، أو لأن Windscribe محظور من قِبل مسؤول الشبكة. هل تريد تجاهل أخطاء SSL؟";
 "SSL Error" = "خطأ SSL";
+"Clear Debug Log" = "مسح سجل التصحيح";
+"Clear Debug Log?" = "مسح سجل التصحيح؟";
+"This permanently deletes the debug log stored on this device." = "يؤدي هذا إلى حذف سجل التصحيح المخزن على هذا الجهاز نهائيًا.";
+"Debug log cleared" = "تم مسح سجل التصحيح";
+"Unable to clear the debug log" = "تعذر مسح سجل التصحيح";

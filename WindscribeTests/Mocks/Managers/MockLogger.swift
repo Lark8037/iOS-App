@@ -38,6 +38,8 @@ class MockLogger: FileLogger {
         return "Test Logs"
     }
 
+    func clearLogs() async throws {}
+
     func logDeviceInfo() {}
 
     func logD(_ tag: String, _ message: String) {

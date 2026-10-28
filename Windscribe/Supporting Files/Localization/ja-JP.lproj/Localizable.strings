@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "Windscribeをブロックしている非常に制限の厳しいネットワーク上にいるようです。メイン画面の\"緊急接続\"機能を使用してから、もう一度サインアップまたはログインを試してください。うまくいかない場合はお問い合わせください。";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "お使いのネットワークで SSL リクエストが傍受されている可能性が検出されました。これは、デバイスに設定されたファイアウォール、またはネットワーク管理者によって Windscribe がブロックされていることが原因である可能性があります。SSL エラーを無視しますか？";
 "SSL Error" = "SSL エラー";
+"Clear Debug Log" = "デバッグログを消去";
+"Clear Debug Log?" = "デバッグログを消去しますか？";
+"This permanently deletes the debug log stored on this device." = "この端末に保存されているデバッグログを完全に削除します。";
+"Debug log cleared" = "デバッグログを消去しました";
+"Unable to clear the debug log" = "デバッグログを消去できませんでした";

@@ -215,6 +215,7 @@ final class PreferencesMainMockLogStoring: LogStoring, @unchecked Sendable {
     }
     func getLogData() async throws -> String { "" }
     func getLogData(for _: LogExportPurpose) async throws -> String { "" }
+    func clearLogs() async throws { }
 }
 
 final class PreferencesMainMockAccountManaging: AccountManaging, @unchecked Sendable {

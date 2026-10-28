@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "Có vẻ bạn đang ở trên một mạng rất hạn chế đang chặn Windscribe. Hãy dùng tính năng \"Kết nối khẩn cấp\" trên màn hình chính rồi thử đăng ký hoặc đăng nhập lại. Nếu vẫn không thành công, vui lòng liên hệ với chúng tôi.";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "Chúng tôi phát hiện các yêu cầu SSL có thể đang bị chặn trên mạng của bạn. Điều này có thể do tường lửa được cấu hình trên thiết bị của bạn, hoặc do Windscribe bị quản trị viên mạng của bạn chặn. Bỏ qua lỗi SSL?";
 "SSL Error" = "Lỗi SSL";
+"Clear Debug Log" = "Xóa Nhật ký Gỡ lỗi";
+"Clear Debug Log?" = "Xóa Nhật ký Gỡ lỗi?";
+"This permanently deletes the debug log stored on this device." = "Thao tác này sẽ xóa vĩnh viễn nhật ký gỡ lỗi được lưu trên thiết bị này.";
+"Debug log cleared" = "Đã xóa nhật ký gỡ lỗi";
+"Unable to clear the debug log" = "Không thể xóa nhật ký gỡ lỗi";

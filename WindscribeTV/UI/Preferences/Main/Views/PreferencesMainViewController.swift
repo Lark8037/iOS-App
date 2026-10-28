@@ -16,6 +16,7 @@ enum PreferencesType {
     case privacy
     case viewLog
     case sendLog
+    case clearLog
     case signOut
 
     var isPrimary: Bool {
@@ -33,6 +34,7 @@ enum PreferencesType {
         case .privacy: TextsAsset.Preferences.privacy
         case .viewLog: TextsAsset.Debug.viewLog
         case .sendLog: TextsAsset.Debug.sendLog
+        case .clearLog: TextsAsset.Debug.clearLog
         case .signOut: TextsAsset.Preferences.logout
         }
     }
@@ -54,7 +56,7 @@ class PreferencesMainViewController: PreferredFocusedViewController {
     let logView: PreferencesViewLogView = .fromNib()
     let privacyView: PreferencePrivacyView = .fromNib()
 
-    private var options: [PreferencesType] = [.general, .account, .connection, .privacy, .viewLog, .sendLog, .signOut]
+    private var options: [PreferencesType] = [.general, .account, .connection, .privacy, .viewLog, .sendLog, .clearLog, .signOut]
     private var selectedRow: Int = 0
     private var optionViews = [PreferencesOptionView]()
     private var cancellables = Set<AnyCancellable>()
@@ -198,6 +200,30 @@ class PreferencesMainViewController: PreferredFocusedViewController {
         }
     }
 
+    private func clearLogButtonTapped() {
+        logger.logD("PreferencesMainViewController", "User tapped to clear debug log.")
+        viewModel.alertManager.showYesNoAlert(viewController: self, title: TextsAsset.Debug.clearLogConfirmTitle,
+                                              message: TextsAsset.Debug.clearLogConfirmMessage,
+                                              completion: { [weak self] result in
+                                                  guard result else { return }
+                                                  self?.clearLog()
+                                              })
+    }
+
+    private func clearLog() {
+        Task { @MainActor in
+            let title: String
+            do {
+                try await logger.clearLogs()
+                title = TextsAsset.Debug.clearLogSuccess
+            } catch {
+                title = TextsAsset.Debug.clearLogFailure
+            }
+            viewLogViewModel.load()
+            helpViewModel.alertManager.showSimpleAlert(viewController: self, title: title, message: "", buttonText: TextsAsset.okay)
+        }
+    }
+
     private func handleCancelAccount() {
         Task {
             logger.logD("PreferencesMainViewController", "Showing delete account popup.")
@@ -268,7 +294,7 @@ extension PreferencesMainViewController: PreferencesOptionViewDelegate {
             optionView.updateSelection(with: optionView == sender)
         }
         for item in [generalView, accountView, connnectionsView, privacyView, logView]
-            where ![PreferencesType.sendLog, PreferencesType.signOut].contains(value) {
+            where ![PreferencesType.sendLog, PreferencesType.clearLog, PreferencesType.signOut].contains(value) {
                 item.isHidden = true
         }
 
@@ -284,6 +310,7 @@ extension PreferencesMainViewController: PreferencesOptionViewDelegate {
         case .viewLog: logView.isHidden = false
             logView.scrolltoBottom()
         case .sendLog: sendLogButtonTapped(logView: sender)
+        case .clearLog: clearLogButtonTapped()
         case .signOut: signoutButtonTapped()
         }
     }

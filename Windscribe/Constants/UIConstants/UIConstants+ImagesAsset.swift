@@ -175,6 +175,7 @@ enum ImagesAsset {
         static let success = "success"
         static let debugView = "debug-view"
         static let debugSend = "debug-send"
+        static let clearLog = "delete-white"
     }
 
     enum Robert {

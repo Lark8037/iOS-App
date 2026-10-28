@@ -32,6 +32,7 @@ final class HelpMeScreenViewModel {
         }
     }
     var isNavigating: Bool = false
+    var isClearLogConfirmationPresented: Bool = false
 
     init(
         sessionProviding: any SessionProviding,
@@ -79,7 +80,10 @@ final class HelpMeScreenViewModel {
                         route: .viewLog),
 
             .sendDebugLog(icon: ImagesAsset.Help.debugSend,
-                          title: TextsAsset.Debug.sendLog)
+                          title: TextsAsset.Debug.sendLog),
+
+            .clearDebugLog(icon: ImagesAsset.Help.clearLog,
+                           title: TextsAsset.Debug.clearLog)
         ]
 
         if isUserPro {
@@ -121,6 +125,8 @@ final class HelpMeScreenViewModel {
             navigationRoute = route
         case .sendDebugLog:
             submitDebugLog()
+        case .clearDebugLog:
+            isClearLogConfirmationPresented = true
         default:
             break
         }
@@ -156,6 +162,21 @@ final class HelpMeScreenViewModel {
                     message: "",
                     buttonText: TextsAsset.okay)
             }
+        }
+    }
+
+    func clearDebugLog() async {
+        do {
+            try await logger.clearLogs()
+            alert = HelpAlert(
+                title: TextsAsset.Debug.clearLogSuccess,
+                message: "",
+                buttonText: TextsAsset.okay)
+        } catch {
+            alert = HelpAlert(
+                title: TextsAsset.Debug.clearLogFailure,
+                message: "",
+                buttonText: TextsAsset.okay)
         }
     }
 }

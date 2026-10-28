@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "Parece que estás en una red muy restrictiva que bloquea Windscribe. Usa la función \"Conexión de emergencia\" en la pantalla principal y luego intenta registrarte o iniciar sesión de nuevo. Si no lo consigues, contáctanos.";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "Detectamos que las solicitudes SSL pueden estar siendo interceptadas en tu red. Esto podría deberse a un firewall configurado en tu dispositivo o a que Windscribe está bloqueado por el administrador de tu red. ¿Ignorar los errores SSL?";
 "SSL Error" = "Error de SSL";
+"Clear Debug Log" = "Borrar registro de depuración";
+"Clear Debug Log?" = "¿Borrar el registro de depuración?";
+"This permanently deletes the debug log stored on this device." = "Esto elimina de forma permanente el registro de depuración almacenado en este dispositivo.";
+"Debug log cleared" = "Registro de depuración borrado";
+"Unable to clear the debug log" = "No se pudo borrar el registro de depuración";

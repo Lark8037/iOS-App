@@ -135,6 +135,42 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
         }
     }
 
+    /// Discards buffered records, forgets the active segment and removes this process's segments.
+    /// `removeOtherLogs` runs on the writer queue afterwards, so no new record can be appended in between.
+    func clear(removingOtherLogs removeOtherLogs: @escaping @Sendable () throws -> Void) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            queue.async { [weak self] in
+                guard let self else {
+                    continuation.resume()
+                    return
+                }
+
+                self.buffer.removeAll(keepingCapacity: true)
+                self.bufferedBytes = 0
+                self.activeSegment = nil
+                self.activeSegmentBytes = 0
+
+                var firstError: Error?
+                do {
+                    try self.segments.removeAllSegments()
+                } catch {
+                    firstError = error
+                }
+                do {
+                    try removeOtherLogs()
+                } catch {
+                    firstError = firstError ?? error
+                }
+
+                if let firstError {
+                    continuation.resume(throwing: firstError)
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
 #if DEBUG
     func setBurstWarningHandler(
         maximumRecords: Int = DebugLogBurst.maximumRecords,
@@ -265,6 +301,7 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
                 // A failed append may leave a partial frame. Never append behind it.
                 activeSegment = nil
                 activeSegmentBytes = 0
+                appendToReplacementIfRemoved(pendingData, removedSegment: segment)
             }
             pendingData.removeAll(keepingCapacity: true)
         }
@@ -299,6 +336,29 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
         }
 
         writePendingData()
+    }
+
+    /// Another process (the host's Clear Logs action) can delete this process's active segment.
+    /// A missing file cannot contain a partial frame, so write the batch once to a fresh segment.
+    private func appendToReplacementIfRemoved(_ data: Data, removedSegment: LogSegment) {
+        guard !FileManager.default.fileExists(atPath: removedSegment.url.path),
+              let replacement = try? segments.createSegment(
+                bucketStart: removedSegment.bucketStart,
+                sequence: removedSegment.sequence,
+                header: codec.segmentHeader
+              ) else {
+            return
+        }
+
+        activeSegment = replacement
+        activeSegmentBytes = codec.segmentHeader.count
+        do {
+            try segments.append(data, to: replacement)
+            activeSegmentBytes += data.count
+        } catch {
+            activeSegment = nil
+            activeSegmentBytes = 0
+        }
     }
 
     private func segment(

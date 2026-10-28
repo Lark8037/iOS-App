@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "你似乎处于一个高度受限并阻止 Windscribe 的网络中。请在主屏幕使用\"紧急连接\"功能，然后再次尝试注册或登录。如果仍不成功，请联系我们。";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "我们检测到你网络上的 SSL 请求可能被拦截。这可能是因为你的设备配置了防火墙，或 Windscribe 被网络管理员屏蔽。要忽略 SSL 错误吗？";
 "SSL Error" = "SSL 错误";
+"Clear Debug Log" = "清除调试日志";
+"Clear Debug Log?" = "清除调试日志？";
+"This permanently deletes the debug log stored on this device." = "这将永久删除存储在此设备上的调试日志。";
+"Debug log cleared" = "调试日志已清除";
+"Unable to clear the debug log" = "无法清除调试日志";

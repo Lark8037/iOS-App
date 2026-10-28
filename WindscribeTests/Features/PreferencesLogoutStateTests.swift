@@ -126,4 +126,5 @@ private final class PreferencesLogoutLogger: LogStoring, @unchecked Sendable {
     func logD(_ tag: String, _ message: String) { }
     func getLogData() async throws -> String { "" }
     func getLogData(for _: LogExportPurpose) async throws -> String { "" }
+    func clearLogs() async throws { }
 }

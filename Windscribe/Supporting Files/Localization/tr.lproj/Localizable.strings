@@ -535,3 +535,8 @@
 "You appear to be on a highly restritive network which is blocking Windscribe. Please us the \"Emergency Connect\" feature on the main screen and then try to signup or login again. If you're unsuccessful, please contact us." = "Windscribe’ı engelleyen oldukça kısıtlayıcı bir ağda görünüyorsun. Ana ekrandaki \"Acil Bağlantı\" özelliğini kullan, ardından tekrar kaydolmayı veya giriş yapmayı dene. Başarılı olamazsan bizimle iletişime geç.";
 "We detected that SSL requests may be intercepted on your network. This could be due to a firewall configured on your device, or Windscribe being blocked by your network administrator. Ignore SSL errors?" = "Ağınızda SSL isteklerinin ele geçiriliyor olabileceğini tespit ettik. Bu, cihazınızda yapılandırılmış bir güvenlik duvarından veya Windscribe’ın ağ yöneticiniz tarafından engellenmesinden kaynaklanabilir. SSL hataları yok sayılsın mı?";
 "SSL Error" = "SSL Hatası";
+"Clear Debug Log" = "Debug Kaydını Temizle";
+"Clear Debug Log?" = "Debug Kaydı Temizlensin mi?";
+"This permanently deletes the debug log stored on this device." = "Bu işlem, bu cihazda saklanan debug kaydını kalıcı olarak siler.";
+"Debug log cleared" = "Debug kaydı temizlendi";
+"Unable to clear the debug log" = "Debug kaydı temizlenemedi";
