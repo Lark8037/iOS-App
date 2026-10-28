@@ -414,7 +414,8 @@ class ViewControllerModule: Assembly {
                 logger: r.resolve(FileLogger.self)!,
                 lookAndFeelRepository: r.resolve(LookAndFeelRepositoryType.self)!,
                 vpnManager: r.resolve(VPNManager.self)!,
-                customConfigRepository: r.resolve(CustomConfigRepository.self)!)
+                customConfigRepository: r.resolve(CustomConfigRepository.self)!,
+                locationsManager: r.resolve(LocationsManager.self)!)
             )
         }.inObjectScope(.transient)
 

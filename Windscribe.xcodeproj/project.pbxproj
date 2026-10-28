@@ -1395,6 +1395,7 @@
 		F45E4F9B2F0EB4F700C9F0DB /* LazyLoginCodeAlertView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45E4F9A2F0EB4F700C9F0DB /* LazyLoginCodeAlertView.swift */; };
 		F45E4F9D2F105BB200C9F0DB /* MockLocationsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45E4F9C2F105BB200C9F0DB /* MockLocationsManager.swift */; };
 		F45E4FA22F105C8900C9F0DB /* FavouriteListViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45E4FA02F105C8900C9F0DB /* FavouriteListViewModelTests.swift */; };
+		EE737ADF1AA2515AECCE9E00 /* CustomConfigCredentialsSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15586F1D3CEB46BDCA383ADA /* CustomConfigCredentialsSelectionTests.swift */; };
 		F45E4FA42F10638C00C9F0DB /* MockProtocolManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45E4FA32F10638C00C9F0DB /* MockProtocolManager.swift */; };
 		F45F19122D7A1D540028D0C2 /* UIConstants+ImagesAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90FD02627394FF100721874 /* UIConstants+ImagesAsset.swift */; };
 		F465A6372D5D37EF00579B5F /* AppReviewManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F465A6362D5D37EF00579B5F /* AppReviewManagerTests.swift */; };
@@ -2685,6 +2686,7 @@
 		F45E4F9A2F0EB4F700C9F0DB /* LazyLoginCodeAlertView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LazyLoginCodeAlertView.swift; sourceTree = "<group>"; };
 		F45E4F9C2F105BB200C9F0DB /* MockLocationsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockLocationsManager.swift; sourceTree = "<group>"; };
 		F45E4FA02F105C8900C9F0DB /* FavouriteListViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavouriteListViewModelTests.swift; sourceTree = "<group>"; };
+		15586F1D3CEB46BDCA383ADA /* CustomConfigCredentialsSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomConfigCredentialsSelectionTests.swift; sourceTree = "<group>"; };
 		F45E4FA32F10638C00C9F0DB /* MockProtocolManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockProtocolManager.swift; sourceTree = "<group>"; };
 		F465A6362D5D37EF00579B5F /* AppReviewManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewManagerTests.swift; sourceTree = "<group>"; };
 		F465A6382D5D3B6000579B5F /* MockPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockPreferences.swift; sourceTree = "<group>"; };
@@ -6064,6 +6066,7 @@
 		F45E4FA12F105C8900C9F0DB /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
+				15586F1D3CEB46BDCA383ADA /* CustomConfigCredentialsSelectionTests.swift */,
 				F45E4FA02F105C8900C9F0DB /* FavouriteListViewModelTests.swift */,
 				927991532F86C7DD000BB9D0 /* SignUpViewModelHashTests.swift */,
 				927991552F86C7EB000BB9D0 /* LoginViewModelHashTests.swift */,
@@ -8864,6 +8867,7 @@
 				F4A20BD02EE88F620003D880 /* WifiNetworkRepositoryTests.swift in Sources */,
 				92B7B5E12F92EBCB006B69DF /* RealmToGRDBMigratorGoldenTests.swift in Sources */,
 				F45E4FA22F105C8900C9F0DB /* FavouriteListViewModelTests.swift in Sources */,
+				EE737ADF1AA2515AECCE9E00 /* CustomConfigCredentialsSelectionTests.swift in Sources */,
 				C5A6F07B2F3D183E00AB34EF /* DisconnectReason.swift in Sources */,
 				1E04929A2F3F5C910016B11F /* MockWSNetEmergencyConnect.swift in Sources */,
 				F41AC7A32EA95CC200673A11 /* MockWgCredentials.swift in Sources */,

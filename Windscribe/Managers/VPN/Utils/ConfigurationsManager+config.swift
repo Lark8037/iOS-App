@@ -572,7 +572,7 @@ extension ConfigurationsManager {
                         promise(.failure(VPNConfigurationErrors.customConfigSupportNotAvailable))
                         return
                     }
-                    if (customConfig.username == "" || customConfig.password == "") && (customConfig.authRequired) {
+                    if self.customConfigRepository.requiresCredentials(customConfig) {
                         promise(.failure(VPNConfigurationErrors.customConfigMissingCredentials(customConfig)))
                         return
                     }

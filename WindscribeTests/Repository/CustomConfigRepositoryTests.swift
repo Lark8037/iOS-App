@@ -418,6 +418,26 @@ class CustomConfigRepositoryTests: XCTestCase {
         XCTAssertEqual(mockLocalDatabase.customConfigsSubject.value.first?.name, "New Config")
     }
 
+    func test_requiresCredentials_whenAuthRequiredAndMissing_shouldBeTrue() {
+        let config = CustomConfigModel(id: "auth", name: "Auth", serverAddress: "1.2.3.4", protocolType: "UDP", port: "443",
+                                       username: "user", authRequired: true)
+
+        XCTAssertTrue(repository.requiresCredentials(config))
+    }
+
+    func test_requiresCredentials_whenStored_shouldBeFalse() {
+        let config = CustomConfigModel(id: "auth", name: "Auth", serverAddress: "1.2.3.4", protocolType: "UDP", port: "443",
+                                       username: "user", password: "pass", authRequired: true)
+
+        XCTAssertFalse(repository.requiresCredentials(config))
+    }
+
+    func test_requiresCredentials_whenAuthNotRequired_shouldBeFalse() {
+        let config = CustomConfigModel(id: "wg", name: "WG", serverAddress: "1.2.3.4", protocolType: "WireGuard", port: "51820")
+
+        XCTAssertFalse(repository.requiresCredentials(config))
+    }
+
     func test_removeCustomConfig_shouldClearFromDatabase() {
         // Given
         let config = CustomConfigModel(id: "remove-me", name: "To Remove", serverAddress: "1.2.3.4", protocolType: "UDP", port: "443")

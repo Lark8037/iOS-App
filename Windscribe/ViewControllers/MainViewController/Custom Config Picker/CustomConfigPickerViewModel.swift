@@ -29,6 +29,7 @@ protocol CustomConfigPickerViewModelType: CustomConfigListModelDelegate {
     var disableVPNTrigger: PassthroughSubject<Void, Never> { get }
     var presentDocumentPickerTrigger: PassthroughSubject<UIDocumentPickerViewController, Never> { get }
     var showEditCustomConfigTrigger: PassthroughSubject<CustomConfigModel, Never> { get }
+    var showEnterCredentialsTrigger: PassthroughSubject<CustomConfigModel, Never> { get }
 }
 
 class CustomConfigPickerViewModel: NSObject, CustomConfigPickerViewModelType {
@@ -45,6 +46,7 @@ class CustomConfigPickerViewModel: NSObject, CustomConfigPickerViewModelType {
     var disableVPNTrigger = PassthroughSubject<Void, Never>()
     var presentDocumentPickerTrigger = PassthroughSubject<UIDocumentPickerViewController, Never>()
     var showEditCustomConfigTrigger = PassthroughSubject<CustomConfigModel, Never>()
+    var showEnterCredentialsTrigger = PassthroughSubject<CustomConfigModel, Never>()
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -172,11 +174,18 @@ extension CustomConfigPickerViewModel: CustomConfigListModelDelegate {
         showEditCustomConfigTrigger.send(customConfig)
     }
 
+    @MainActor
     private func continueSetSelected(with customConfig: CustomConfigModel, and isConnecting: Bool) async {
         logger.logD("CustomConfigPickerViewModel", "Tapped on Custom config from the list.")
 
         guard !isConnecting else {
             displayAllertTrigger.send(.connecting)
+            return
+        }
+
+        // The config becomes the target only once its credentials are submitted.
+        if customConfigRepository.requiresCredentials(customConfig) {
+            showEnterCredentialsTrigger.send(customConfig)
             return
         }
 

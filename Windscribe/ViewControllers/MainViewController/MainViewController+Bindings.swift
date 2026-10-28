@@ -359,6 +359,13 @@ extension MainViewController {
             }
             .store(in: &cancellables)
 
+        customConfigPickerViewModel.showEnterCredentialsTrigger
+            .sink { [weak self] in
+                guard let self = self else { return }
+                self.popupRouter?.routeTo(to: .enterCredentials(config: $0, isUpdating: false), from: self)
+            }
+            .store(in: &cancellables)
+
         vpnConnectionViewModel.showEditCustomConfigTrigger
             .sink { [weak self] in
                 guard let self = self else { return }

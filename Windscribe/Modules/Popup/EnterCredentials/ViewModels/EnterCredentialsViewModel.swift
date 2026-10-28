@@ -37,16 +37,19 @@ final class EnterCredentialsViewModelImpl: EnterCredentialsViewModel {
     private let lookAndFeelRepository: LookAndFeelRepositoryType
     private let vpnManager: VPNManager
     private let customConfigRepository: CustomConfigRepository
+    private let locationsManager: LocationsManager
     private var cancellables = Set<AnyCancellable>()
 
     init(logger: FileLogger,
          lookAndFeelRepository: LookAndFeelRepositoryType,
          vpnManager: VPNManager,
-         customConfigRepository: CustomConfigRepository) {
+         customConfigRepository: CustomConfigRepository,
+         locationsManager: LocationsManager) {
         self.logger = logger
         self.lookAndFeelRepository = lookAndFeelRepository
         self.vpnManager = vpnManager
         self.customConfigRepository = customConfigRepository
+        self.locationsManager = locationsManager
 
         bind()
     }
@@ -95,8 +98,9 @@ final class EnterCredentialsViewModelImpl: EnterCredentialsViewModel {
 
         customConfigRepository.saveCustomConfig(customConfig: updatedConfig)
 
-        // Configure VPN if this is a new config (not updating)
+        // Select and connect if this is a new config (not updating)
         if !isUpdating {
+            locationsManager.saveCustomConfig(withId: updatedConfig.id, shouldReconnect: false)
             NotificationCenter.default.post(Notification(name: Notifications.configureVPN))
         }
 
