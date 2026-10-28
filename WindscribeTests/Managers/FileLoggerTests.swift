@@ -382,7 +382,7 @@ final class FileLoggerTests: XCTestCase {
         }
     }
 
-    func testExportIncludesAllProcessDirectoriesWithoutGlobalTimestampSort() async throws {
+    func testExportMergesProcessDirectoriesByTimestamp() async throws {
         try await withTemporaryDirectory { directory in
             let appLogger = FileLoggerImpl(
                 logDirectory: directory,
@@ -397,18 +397,57 @@ final class FileLoggerTests: XCTestCase {
 
             appLogger.logI("AppRecord", "app", flushImmediately: true)
             tunnelLogger.logI("TunnelRecord", "tunnel", flushImmediately: true)
-            _ = try await tunnelLogger.getLogData()
-            let output = try await appLogger.getLogData()
+            let viewing = try await appLogger.getLogData()
+            let submission = try await appLogger.getLogData(for: .submission)
 
             XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 1)
             XCTAssertEqual(
                 try segmentURLs(in: directory, process: .packetTunnel).count,
                 1
             )
-            XCTAssertLessThan(
-                try XCTUnwrap(output.range(of: "AppRecord")?.lowerBound),
-                try XCTUnwrap(output.range(of: "TunnelRecord")?.lowerBound)
-            )
+            for output in [viewing, submission] {
+                XCTAssertLessThan(
+                    try XCTUnwrap(output.range(of: "TunnelRecord")?.lowerBound),
+                    try XCTUnwrap(output.range(of: "AppRecord")?.lowerBound)
+                )
+            }
+        }
+    }
+
+    func testExportInterleavesConcurrentSegmentsInTimestampOrder() async throws {
+        try await withTemporaryDirectory { directory in
+            let timestamp: TimeInterval = 1_700_000_000
+            let codec = BinaryLogRecordCodec()
+            func write(_ offsets: [TimeInterval], process: LogProcess, sequence: UInt32) throws {
+                let store = FileLogSegmentWriter(baseURL: directory, process: process)
+                let segment = try store.createSegment(bucketStart: 1_699_999_200, sequence: sequence,
+                                                      header: codec.segmentHeader)
+                for offset in offsets {
+                    try store.append(codec.encode(LogRecord(timestamp: timestamp + offset, level: .info,
+                                                            module: "Test", message: "\(Int(offset)) \(process.rawValue)")), to: segment)
+                }
+            }
+            // Two app writers share one bucket, as two tvOS logger instances did, and both
+            // extensions write while the app does. Equal timestamps keep segment order.
+            try write([1, 4, 8], process: .app, sequence: 0)
+            try write([2, 6], process: .app, sequence: 1)
+            try write([3, 8], process: .packetTunnel, sequence: 0)
+            try write([5, 7], process: .wireGuardTunnel, sequence: 0)
+            let exporter = JSONLogExporter(now: { timestamp + 10 }, segments: FileLogSegmentReader(baseURL: directory),
+                                           codec: codec, metadata: TestLogMetadataProvider(), exportDirectory: directory,
+                                           readChunkBytes: 1)
+
+            for purpose in [LogExportPurpose.viewing, .submission] {
+                let artifact = try await exporter.exportLogs(for: purpose)
+                defer { try? FileManager.default.removeItem(at: artifact.url) }
+                let records = try jsonRecords(from: String(contentsOf: artifact.url, encoding: .utf8))
+                XCTAssertEqual(
+                    records.filter { $0["mod"] == "Test" }.compactMap { $0["msg"] },
+                    ["1 app", "2 app", "3 packet-tunnel", "4 app", "5 wireguard-tunnel",
+                     "6 app", "7 wireguard-tunnel", "8 app", "8 packet-tunnel"]
+                )
+                XCTAssertEqual(records.last?["mod"], "TestMetadata")
+            }
         }
     }
 

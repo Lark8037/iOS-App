@@ -556,8 +556,8 @@ Responsibilities:
 
 - enumerate the process-owned segment directories;
 - enumerate read-only legacy archives created during the one-time migration;
-- process directories in a deterministic order, such as host app, PacketTunnel, then WireGuardTunnel;
-- read each process's segments oldest to newest while preserving their stored record order;
+- list segments in a deterministic order: host app, PacketTunnel, then WireGuardTunnel, each oldest to newest;
+- merge records from every segment by timestamp, keeping each segment's stored record order and the listing order for equal timestamps;
 - snapshot each segment's byte length before reading so concurrent appends are deferred to the next export;
 - stream length-prefixed records with bounded buffers;
 - skip an incomplete final record and stop safely at malformed record metadata;
@@ -566,7 +566,7 @@ Responsibilities:
 - reuse one lock-protected POSIX `DateFormatter` for export timestamp formatting;
 - add device/build metadata to the exported output.
 
-The exporter does not perform a global numeric-timestamp merge across processes. There is no requirement for a total order between independent app and extension clocks/writers, and sorting adds work without improving the normal support workflow. Timestamps remain useful for the JSON output and the configured retention filter.
+The exporter streams a timestamp merge across all segments. Every process on a device writes wall-clock timestamps, and support and QA read one export as a single timeline: appending each process's records after the app's made extension activity (for example a WireGuard start from an earlier connection) appear after unrelated later app events. One cursor per segment holds at most one read chunk, so memory stays bounded by the segment count rather than the export size. Legacy archives predate every segment and are emitted first. View Debug Log and log submission both use this exporter and differ only in their purpose window.
 
 The exporter runs synchronous file I/O on a utility queue and streams to a temporary export file rather than building one unbounded `String`. Viewing exports available records inside `LogRetention.duration`; submission exports only available records inside `LogRetention.submissionDuration`. Neither path applies another character or record-count limit. After the completed artifact is returned, a separate utility-queue task removes process segments and legacy archives older than the physical 24-hour retention cutoff; the 2-hour submission cutoff is never used for deletion. The current `FileLogger` adapter reads that artifact into a `String` only for legacy callers; direct URL consumers and their cleanup contract remain a follow-up migration.
 
@@ -831,7 +831,7 @@ The unit tests in this MR cover:
 - concurrent write serialization;
 - bounded pending work while a storage sink is blocked;
 - separate app and tunnel paths;
-- deterministic process-group export without a global timestamp sort;
+- timestamp-merged export across processes and concurrent same-process segments, for viewing and submission;
 - the ordered `tm`, `lvl`, `mod`, and `msg` JSON shape;
 - WSNet payload and malformed-input compatibility;
 - export beyond the legacy 120,000-character cap;
@@ -864,7 +864,7 @@ MR !1562 performs the replacement behind the existing `FileLogger` API:
 
 1. `FileLoggerImpl` becomes a compatibility facade over the segmented writer and exporter.
 2. New writes go only to process-owned binary segments.
-3. The exporter reads process segments in deterministic process order and emits the existing JSON shape.
+3. The exporter merges process segments by timestamp and emits the existing JSON shape.
 4. During logger initialization, `FileLoggerImpl` atomically moves the legacy `windscribe.log` JSON-lines file to a uniquely named, read-only `legacy-windscribe-<migration-time>-<uuid>.log` archive before starting the segmented writer. If the move fails, the source file remains in place.
 5. The exporter reads recent records from that archive alongside segmented records, snapshots its input length, and removes the archive after `LogRetention.duration` from migration, when every record from the legacy retention window has expired.
 6. The legacy shared-file writer, compactor, and append-before-compaction path are removed from `FileLoggerImpl`; 1 MiB append-only segments and oldest-first eviction enforce a 10 MiB budget per process.

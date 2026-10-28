@@ -156,11 +156,24 @@ struct JSONLogExporter: LogExporting, Sendable {
                 )
             }
 
-            for segment in try segments.segments(
+            // The app and its extensions write separate segments concurrently. Merge them by
+            // timestamp so one export reads as a single timeline; ties keep segment order.
+            let cursors = try segments.segments(
                 for: LogProcess.allCases,
                 newerThan: cutoff
-            ) {
-                try readRecords(from: segment, consume: append)
+            ).compactMap { segment in
+                LogSegmentCursor(
+                    segment: segment,
+                    segments: segments,
+                    codec: codec,
+                    readChunkBytes: readChunkBytes
+                )
+            }
+            defer { cursors.forEach { $0.close() } }
+
+            while let cursor = earliestCursor(in: cursors), let record = cursor.record {
+                try append(record)
+                cursor.advance()
             }
 
             try append(metadata.metadataRecord(at: exportTime))
@@ -177,48 +190,16 @@ struct JSONLogExporter: LogExporting, Sendable {
         }
     }
 
-    private func readRecords(
-        from segment: LogSegment,
-        consume: (LogRecord) throws -> Void
-    ) throws {
-        guard let input = try? segments.open(segment) else { return }
-        defer { try? input.close() }
-
-        guard let snapshotLength = try? input.seekToEnd(),
-              snapshotLength >= UInt64(codec.segmentHeader.count),
-              snapshotLength <= UInt64(Int.max) else {
-            return
-        }
-        guard (try? input.seek(toOffset: 0)) != nil else { return }
-
-        guard let header = try? input.read(upToCount: codec.segmentHeader.count),
-              header == codec.segmentHeader else { return }
-
-        var buffer = Data()
-        var remainingBytes = Int(snapshotLength) - header.count
-
-        while remainingBytes > 0 {
-            guard let chunk = try? input.read(upToCount: min(readChunkBytes, remainingBytes)),
-                  !chunk.isEmpty else { break }
-            remainingBytes -= chunk.count
-            buffer.append(chunk)
-
-            decodeLoop: while !buffer.isEmpty {
-                switch codec.decodeNext(from: buffer) {
-                case let .record(record, consumedBytes):
-                    try consume(record)
-                    buffer.removeFirst(consumedBytes)
-                case let .invalid(consumedBytes):
-                    buffer.removeFirst(consumedBytes)
-                case .incomplete:
-                    break decodeLoop
-                case .invalidHeader:
-                    return
-                }
+    private func earliestCursor(in cursors: [LogSegmentCursor]) -> LogSegmentCursor? {
+        var earliest: LogSegmentCursor?
+        for cursor in cursors {
+            guard let record = cursor.record else { continue }
+            if let earliestRecord = earliest?.record, earliestRecord.timestamp <= record.timestamp {
+                continue
             }
+            earliest = cursor
         }
-        // An incomplete final record is intentionally ignored. A later export can
-        // read it after an active writer completes the append.
+        return earliest
     }
 
     private func archivedLegacyLogFiles(
@@ -310,5 +291,88 @@ struct JSONLogExporter: LogExporting, Sendable {
             }
         }
         try processLine()
+    }
+}
+
+// Reads one segment's records in stored order, one chunk at a time, up to the length
+// captured when the cursor opens.
+private final class LogSegmentCursor {
+    // MARK: - Properties
+
+    private let input: FileHandle
+    private let codec: any LogRecordCoding
+    private let readChunkBytes: Int
+
+    private(set) var record: LogRecord?
+
+    private var buffer = Data()
+    private var remainingBytes: Int
+    private var isClosed = false
+
+    // MARK: - Initializer
+
+    init?(
+        segment: LogSegment,
+        segments: any LogSegmentReading,
+        codec: any LogRecordCoding,
+        readChunkBytes: Int
+    ) {
+        guard let input = try? segments.open(segment) else { return nil }
+
+        guard let snapshotLength = try? input.seekToEnd(),
+              snapshotLength >= UInt64(codec.segmentHeader.count),
+              snapshotLength <= UInt64(Int.max),
+              (try? input.seek(toOffset: 0)) != nil,
+              let header = try? input.read(upToCount: codec.segmentHeader.count),
+              header == codec.segmentHeader else {
+            try? input.close()
+            return nil
+        }
+
+        self.input = input
+        self.codec = codec
+        self.readChunkBytes = readChunkBytes
+        remainingBytes = Int(snapshotLength) - header.count
+        advance()
+    }
+
+    // MARK: - Internal Methods
+
+    func advance() {
+        record = nextRecord()
+        if record == nil {
+            close()
+        }
+    }
+
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        try? input.close()
+    }
+
+    // MARK: - Private Methods
+
+    private func nextRecord() -> LogRecord? {
+        while true {
+            let result: LogRecordDecodeResult = buffer.isEmpty ? .incomplete : codec.decodeNext(from: buffer)
+            switch result {
+            case let .record(record, consumedBytes):
+                buffer.removeFirst(consumedBytes)
+                return record
+            case let .invalid(consumedBytes):
+                buffer.removeFirst(consumedBytes)
+            case .incomplete:
+                // An incomplete final record is intentionally ignored. A later export can
+                // read it after an active writer completes the append.
+                guard remainingBytes > 0,
+                      let chunk = try? input.read(upToCount: min(readChunkBytes, remainingBytes)),
+                      !chunk.isEmpty else { return nil }
+                remainingBytes -= chunk.count
+                buffer.append(chunk)
+            case .invalidHeader:
+                return nil
+            }
+        }
     }
 }
