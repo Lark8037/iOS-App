@@ -8,6 +8,7 @@
 
 import Foundation
 import Combine
+import NetworkExtension
 import Swinject
 @testable import Windscribe
 import XCTest
@@ -392,6 +393,32 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
                 XCTAssertEqual(preferences.getLastNodeId(), 987)
             }
         }
+    }
+
+    func testCachingSavedTunnelManagerReplacesEarlierInstance() async {
+        let sut = makeSUT()
+        _ = try? await sut.getAllManagers()
+        let loadedEarlier = makeTunnelManager(username: VPNProtocolType.wireGuard.identifier)
+        let saved = makeTunnelManager(username: VPNProtocolType.wireGuard.identifier)
+        let openVPN = makeTunnelManager(username: TextsAsset.openVPN)
+
+        sut.cacheTunnelManager(manager: loadedEarlier)
+        sut.cacheTunnelManager(manager: saved)
+        sut.cacheTunnelManager(manager: openVPN)
+
+        XCTAssertTrue(sut.wgTunnelManager === saved)
+        XCTAssertTrue(sut.opTunnelManager === openVPN)
+        let managers = (try? await sut.getAllManagers()) ?? []
+        XCTAssertTrue(managers.contains { $0 === saved })
+        XCTAssertFalse(managers.contains { $0 === loadedEarlier })
+    }
+
+    private func makeTunnelManager(username: String) -> NETunnelProviderManager {
+        let manager = NETunnelProviderManager()
+        let tunnelProtocol = NETunnelProviderProtocol()
+        tunnelProtocol.username = username
+        manager.protocolConfiguration = tunnelProtocol
+        return manager
     }
 
     private func makeSUT(

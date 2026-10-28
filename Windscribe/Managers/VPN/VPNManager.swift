@@ -62,6 +62,7 @@ class VPNManagerImpl: VPNManager {
     var connectionTaskPublisher: AnyCancellable?
 
     var awaitingConnectionCheck = false
+    var didReloadUnreadableManagers = false
 
     lazy var credentialsRepository: CredentialsRepository = Assembler.resolve(CredentialsRepository.self)
     lazy var ipRepository: IPRepository =  Assembler.resolve(IPRepository.self)

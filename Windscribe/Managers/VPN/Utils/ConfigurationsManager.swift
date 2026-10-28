@@ -194,14 +194,21 @@ class ConfigurationsManager {
                     "attempt_id=\(attemptId) Starting manager: manager=\(getManagerName(from: manager)) id=\(managerId(manager)) cached=\(cached) tracked=\(tracked)")
     }
 
-    /// Cache OpenVPN and wireguard managers when first configured.
+    /// Caches the OpenVPN or WireGuard manager that just saved its configuration, replacing any other
+    /// instance. Saving a WireGuard configuration deletes the keychain item older instances reference,
+    /// so the status lookup must read the instance that saved it.
     func cacheTunnelManager(manager: NEVPNManager) {
+        guard let tunnelManager = manager as? NETunnelProviderManager else { return }
         tunnelManagerLock.withLock {
-            if manager.protocolConfiguration?.username == TextsAsset.openVPN &&  opTunnelManager == nil {
-                opTunnelManager = manager as? NETunnelProviderManager
-            }
-            if manager.protocolConfiguration?.username == VPNProtocolType.wireGuard.identifier &&  wgTunnelManager == nil {
-                wgTunnelManager = manager as? NETunnelProviderManager
+            switch manager.protocolConfiguration?.username {
+            case TextsAsset.openVPN:
+                logCachedManagerReplacement(name: TextsAsset.openVPN, cached: opTunnelManager, loaded: tunnelManager)
+                opTunnelManager = tunnelManager
+            case VPNProtocolType.wireGuard.identifier:
+                logCachedManagerReplacement(name: VPNProtocolType.wireGuard.identifier, cached: wgTunnelManager, loaded: tunnelManager)
+                wgTunnelManager = tunnelManager
+            default:
+                break
             }
         }
     }
