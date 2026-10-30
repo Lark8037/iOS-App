@@ -550,7 +550,7 @@ class MockPreferences: Preferences {
     }
 
     func getSelectedProtocolSync() -> String {
-        return ""
+        return mockSelectedProtocol.value ?? DefaultValues.protocol
     }
 
     func getSelectedPortSync() -> String {

@@ -80,7 +80,7 @@ class BridgeApiRepositoryTests: XCTestCase {
         mockVPNStateRepository.simulateStatusChange(.disconnected)
 
         // Wait for async observation to propagate
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
 
         // Then
         XCTAssertTrue(mockBridgeAPI.setConnectedStateCalled, "Should call setConnectedState")
@@ -104,7 +104,7 @@ class BridgeApiRepositoryTests: XCTestCase {
         mockVPNStateRepository.simulateStatusChange(.connected)
 
         // Wait for the async observation to propagate
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
 
         // Then
         XCTAssertTrue(mockBridgeAPI.setCurrentNodeIdCalled, "Should call setCurrentNodeId")
@@ -130,7 +130,7 @@ class BridgeApiRepositoryTests: XCTestCase {
         mockVPNStateRepository.simulateStatusChange(.connected)
 
         // Wait for the async observation to propagate
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setCurrentNodeIdCalled }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setCurrentNodeIdCalled }
 
         // Then
         XCTAssertTrue(mockBridgeAPI.setCurrentNodeIdCalled, "Should call setCurrentNodeId")
@@ -157,7 +157,7 @@ class BridgeApiRepositoryTests: XCTestCase {
     func testVPNDisconnectAfterConnectionResetsState() async throws {
         // Given - First connect
         mockVPNStateRepository.simulateStatusChange(.connected)
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
 
         // Reset tracking
         mockBridgeAPI.setConnectedStateCalled = false
@@ -165,7 +165,7 @@ class BridgeApiRepositoryTests: XCTestCase {
 
         // When - Then disconnect
         mockVPNStateRepository.simulateStatusChange(.disconnected)
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
 
         // Then
         XCTAssertTrue(mockBridgeAPI.setConnectedStateCalled, "Should call setConnectedState on disconnect")
@@ -217,7 +217,7 @@ class BridgeApiRepositoryTests: XCTestCase {
         // Then — poll for the actual state change instead of relying on
         // XCTestExpectation + Combine publisher timing, which races on loaded
         // CI runners (the publisher chain can take >5s under load).
-        try await waitUntil(timeout: 10.0) { self.repository.isReady }
+        await waitUntil(timeout: 10.0) { self.repository.isReady }
         XCTAssertTrue(repository.isReady, "Repository should be ready")
     }
 
@@ -268,7 +268,7 @@ class BridgeApiRepositoryTests: XCTestCase {
         // Then — poll for the actual state change instead of relying on
         // XCTestExpectation + Combine publisher timing, which races on loaded
         // CI runners.
-        try await waitUntil(timeout: 10.0) { self.repository.isReady }
+        await waitUntil(timeout: 10.0) { self.repository.isReady }
         XCTAssertTrue(repository.isReady, "Repository should be ready with ALC")
     }
 
@@ -434,13 +434,13 @@ class BridgeApiRepositoryTests: XCTestCase {
         try await Task.sleep(nanoseconds: 100_000_000)
 
         mockVPNStateRepository.simulateStatusChange(.connected)
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.setConnectedStateCalled }
 
         mockVPNStateRepository.simulateStatusChange(.disconnecting)
         try await Task.sleep(nanoseconds: 100_000_000)
 
         mockVPNStateRepository.simulateStatusChange(.disconnected)
-        try await waitUntil(timeout: 5.0) { self.mockBridgeAPI.lastConnectedState == false }
+        await waitUntil(timeout: 5.0) { self.mockBridgeAPI.lastConnectedState == false }
 
         // Then - Should handle all state changes
         XCTAssertTrue(mockBridgeAPI.setConnectedStateCallCount >= 2, "Should handle multiple state changes")
@@ -489,7 +489,7 @@ class BridgeApiRepositoryTests: XCTestCase {
         // When
         mockBridgeAPI.simulateApiAvailable(true)
 
-        try await waitUntil(timeout: 10.0) { self.repository.isReady }
+        await waitUntil(timeout: 10.0) { self.repository.isReady }
         // Then — checkAndEmitApiAvailability runs synchronously inside the
         // callback, so isReady is updated by the time simulate returns.
         XCTAssertTrue(repository.isReady, "Should be ready after API becomes available")
@@ -498,21 +498,6 @@ class BridgeApiRepositoryTests: XCTestCase {
 
 extension BridgeApiRepositoryTests {
     // MARK: - Helpers
-
-    /// Polls a condition at 10ms intervals until it becomes true or the timeout
-    /// elapses. Replaces fixed `Task.sleep` waits that are too short on loaded
-    /// CI runners — the poll resolves as soon as the async side-effect lands,
-    /// so it's both faster on idle machines and safer under load.
-    func waitUntil(
-        timeout: TimeInterval = 5.0,
-        condition: @escaping () -> Bool
-    ) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition(), Date() < deadline {
-            try await Task.sleep(nanoseconds: 10_000_000) // 10ms
-        }
-        XCTAssertTrue(condition(), "Condition was not met within \(timeout)s")
-    }
 
     func updateMockLocation() {
         let server = ServerMachineModel(

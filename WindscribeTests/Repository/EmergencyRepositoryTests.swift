@@ -200,7 +200,7 @@ class EmergencyRepositoryTests: XCTestCase {
 
     // MARK: - cleansEmergencyConfigs Tests
 
-    func testCleansEmergencyConfigs_removesOnlyEmergencyConfigsAndRefreshesProtocols() {
+    func testCleansEmergencyConfigs_removesOnlyEmergencyConfigsAndRefreshesProtocols() async {
         // Given
         addEmergencyConfig(id: "emergency-1")
         addEmergencyConfig(id: "emergency-2")
@@ -212,28 +212,24 @@ class EmergencyRepositoryTests: XCTestCase {
         repository.cleansEmergencyConfigs()
 
         // Then
-        let expectation = XCTestExpectation(description: "Cleanup completes")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            // Should remove both emergency configs
-            XCTAssertEqual(self.mockCustomConfigRepository.removeCustomConfigCallCount, 2,
-                          "Should remove exactly 2 emergency configs")
+        await waitUntil { self.mockProtocolManager.lastRefreshProtocolsShouldReconnect != nil }
 
-            // Should refresh protocols with correct parameters
-            XCTAssertEqual(self.mockProtocolManager.refreshProtocolsCallCount, 1,
-                          "Should refresh protocols once")
-            XCTAssertEqual(self.mockProtocolManager.lastRefreshProtocolsShouldReset, true,
-                          "Should reset protocols")
-            XCTAssertEqual(self.mockProtocolManager.lastRefreshProtocolsShouldReconnect, false,
-                          "Should not reconnect during cleanup")
+        // Should remove both emergency configs
+        XCTAssertEqual(mockCustomConfigRepository.removeCustomConfigCallCount, 2,
+                      "Should remove exactly 2 emergency configs")
 
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 2.0)
+        // Should refresh protocols with correct parameters
+        XCTAssertEqual(mockProtocolManager.refreshProtocolsCallCount, 1,
+                      "Should refresh protocols once")
+        XCTAssertEqual(mockProtocolManager.lastRefreshProtocolsShouldReset, true,
+                      "Should reset protocols")
+        XCTAssertEqual(mockProtocolManager.lastRefreshProtocolsShouldReconnect, false,
+                      "Should not reconnect during cleanup")
     }
 
     // MARK: - disconnect Tests
 
-    func testDisconnect_callsVPNManagerDisconnectAndCleansConfigs() {
+    func testDisconnect_callsVPNManagerDisconnectAndCleansConfigs() async {
         // Given
         addEmergencyConfig()
 
@@ -256,26 +252,22 @@ class EmergencyRepositoryTests: XCTestCase {
             )
 
         // Then
-        wait(for: [expectation], timeout: 1.0)
+        await fulfillment(of: [expectation], timeout: 10.0)
 
         // Verify cleanup happened asynchronously
-        let cleanupExpectation = XCTestExpectation(description: "Cleanup completes")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            // Emergency config should have been removed
-            XCTAssertEqual(self.mockCustomConfigRepository.removeCustomConfigCallCount, 1,
-                          "Should remove emergency config")
+        await waitUntil { self.mockProtocolManager.lastRefreshProtocolsShouldReconnect != nil }
 
-            // Protocols should have been refreshed
-            XCTAssertEqual(self.mockProtocolManager.refreshProtocolsCallCount, 1,
-                          "Should refresh protocols once")
-            XCTAssertEqual(self.mockProtocolManager.lastRefreshProtocolsShouldReset, true,
-                          "Should reset protocols")
-            XCTAssertEqual(self.mockProtocolManager.lastRefreshProtocolsShouldReconnect, false,
-                          "Should not reconnect during cleanup")
+        // Emergency config should have been removed
+        XCTAssertEqual(mockCustomConfigRepository.removeCustomConfigCallCount, 1,
+                      "Should remove emergency config")
 
-            cleanupExpectation.fulfill()
-        }
-        wait(for: [cleanupExpectation], timeout: 2.0)
+        // Protocols should have been refreshed
+        XCTAssertEqual(mockProtocolManager.refreshProtocolsCallCount, 1,
+                      "Should refresh protocols once")
+        XCTAssertEqual(mockProtocolManager.lastRefreshProtocolsShouldReset, true,
+                      "Should reset protocols")
+        XCTAssertEqual(mockProtocolManager.lastRefreshProtocolsShouldReconnect, false,
+                      "Should not reconnect during cleanup")
 
         cancellable.cancel()
     }
@@ -316,27 +308,17 @@ class EmergencyRepositoryTests: XCTestCase {
                 receiveValue: { _ in }
             )
 
-        // Then
-        wait(for: [expectation], timeout: 2.0)
+        // Then - the config is saved and protocols refreshed before the flow completes
+        wait(for: [expectation], timeout: 20.0)
 
-        // Verify the connect flow
-        let verifyExpectation = XCTestExpectation(description: "Verify repository behavior")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            // Should save the custom config
-            XCTAssertEqual(self.mockCustomConfigRepository.saveOpenVPNCustomConfigCallCount, 1,
-                          "Should save OpenVPN custom config once")
-
-            // Should refresh protocols with correct parameters
-            XCTAssertEqual(self.mockProtocolManager.refreshProtocolsCallCount, 1,
-                          "Should refresh protocols once")
-            XCTAssertEqual(self.mockProtocolManager.lastRefreshProtocolsShouldReset, true,
-                          "Should reset protocols")
-            XCTAssertEqual(self.mockProtocolManager.lastRefreshProtocolsShouldReconnect, false,
-                          "Should not reconnect during setup")
-
-            verifyExpectation.fulfill()
-        }
-        wait(for: [verifyExpectation], timeout: 2.0)
+        XCTAssertEqual(mockCustomConfigRepository.saveOpenVPNCustomConfigCallCount, 1,
+                      "Should save OpenVPN custom config once")
+        XCTAssertEqual(mockProtocolManager.refreshProtocolsCallCount, 1,
+                      "Should refresh protocols once")
+        XCTAssertEqual(mockProtocolManager.lastRefreshProtocolsShouldReset, true,
+                      "Should reset protocols")
+        XCTAssertEqual(mockProtocolManager.lastRefreshProtocolsShouldReconnect, false,
+                      "Should not reconnect during setup")
         cancellable.cancel()
     }
 
