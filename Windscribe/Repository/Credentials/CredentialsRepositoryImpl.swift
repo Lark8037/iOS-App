@@ -126,7 +126,15 @@ actor CredentialsRepositoryImpl: @preconcurrency CredentialsRepository {
         }
     }
 
-    func updateServerConfig() {
+    // Callers reach this through the @preconcurrency witness, off the actor, so hop on
+    // before touching updateTask.
+    nonisolated func updateServerConfig() {
+        Task {
+            await restartServerConfigUpdate()
+        }
+    }
+
+    private func restartServerConfigUpdate() {
         guard userSessionRepository.sessionAuth != nil else { return }
 
         // Cancel any existing update task and start a new one

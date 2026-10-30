@@ -338,8 +338,20 @@ class MockPreferences: Preferences {
 
     // MARK: - OpenVPN + IKEv2 Server Credentials
 
-    var mockOpenVPNCredentials: ServerCredentialsModel?
-    var mockIKEv2Credentials: ServerCredentialsModel?
+    // The repository reads these from its own executor while tests set them.
+    private let credentialsLock = NSLock()
+    private var _mockOpenVPNCredentials: ServerCredentialsModel?
+    private var _mockIKEv2Credentials: ServerCredentialsModel?
+
+    var mockOpenVPNCredentials: ServerCredentialsModel? {
+        get { credentialsLock.withLock { _mockOpenVPNCredentials } }
+        set { credentialsLock.withLock { _mockOpenVPNCredentials = newValue } }
+    }
+
+    var mockIKEv2Credentials: ServerCredentialsModel? {
+        get { credentialsLock.withLock { _mockIKEv2Credentials } }
+        set { credentialsLock.withLock { _mockIKEv2Credentials = newValue } }
+    }
 
     var saveOpenVPNCredentialsCalled = false
     func saveOpenVPNCredentials(_ credentials: ServerCredentialsModel) { saveOpenVPNCredentialsCalled = true; mockOpenVPNCredentials = credentials }

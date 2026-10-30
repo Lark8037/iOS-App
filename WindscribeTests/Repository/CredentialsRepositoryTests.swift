@@ -146,7 +146,7 @@ class CredentialsRepositoryTests: XCTestCase {
         try await repository.getUpdatedOpenVPNCrendentials()
 
         // Then
-        let credentials = await repository.openVPNCrendentials
+        let credentials = await openVPNCredentialsOnActor()
         XCTAssertNotNil(credentials, "OpenVPN credentials should be set")
         XCTAssertEqual(credentials?.username, "test-openvpn-user")
         XCTAssertEqual(credentials?.password, "test-openvpn-pass")
@@ -164,7 +164,7 @@ class CredentialsRepositoryTests: XCTestCase {
         try await repository.getUpdatedOpenVPNCrendentials()
 
         // Then
-        let credentials = await repository.openVPNCrendentials
+        let credentials = await openVPNCredentialsOnActor()
         XCTAssertNotNil(credentials, "Should use cached credentials on API failure")
         XCTAssertEqual(credentials?.username, "test-openvpn-user")
     }
@@ -194,7 +194,7 @@ class CredentialsRepositoryTests: XCTestCase {
         try await repository.getUpdatedIKEv2Crendentials()
 
         // Then
-        let credentials = await repository.ikev2Crendentials
+        let credentials = await ikev2CredentialsOnActor()
         XCTAssertNotNil(credentials, "IKEv2 credentials should be set")
         XCTAssertEqual(credentials?.username, "test-ikev2-user")
         XCTAssertEqual(credentials?.password, "test-ikev2-pass")
@@ -212,7 +212,7 @@ class CredentialsRepositoryTests: XCTestCase {
         try await repository.getUpdatedIKEv2Crendentials()
 
         // Then
-        let credentials = await repository.ikev2Crendentials
+        let credentials = await ikev2CredentialsOnActor()
         XCTAssertNotNil(credentials, "Should use cached credentials on API failure")
         XCTAssertEqual(credentials?.username, "test-ikev2-user")
     }
@@ -403,12 +403,12 @@ class CredentialsRepositoryTests: XCTestCase {
         mockAPIManager.mockOpenVPNServerConfig = base64Config
 
         // When
-        await repository.updateServerConfig()
+        repository.updateServerConfig()
         await waitUntil { self.mockLogger.logICalled }
 
         // Then
-        let openVPNCredentials = await repository.openVPNCrendentials
-        let ikev2Credentials = await repository.ikev2Crendentials
+        let openVPNCredentials = await openVPNCredentialsOnActor()
+        let ikev2Credentials = await ikev2CredentialsOnActor()
         XCTAssertNotNil(openVPNCredentials, "Should update OpenVPN credentials")
         XCTAssertNotNil(ikev2Credentials, "Should update IKEv2 credentials")
         XCTAssertTrue(mockPreferences.saveOpenVPNCredentialsCalled, "Should save OpenVPN credentials")
@@ -510,7 +510,7 @@ class CredentialsRepositoryTests: XCTestCase {
         }
 
         // Then - should complete without crash; final state should be valid
-        let credentials = await repository.openVPNCrendentials
+        let credentials = await openVPNCredentialsOnActor()
         XCTAssertNotNil(credentials, "Credentials should be set after concurrent access")
         XCTAssertEqual(credentials?.username, "test-openvpn-user")
     }
@@ -536,7 +536,7 @@ class CredentialsRepositoryTests: XCTestCase {
         }
 
         // Then
-        let credentials = await repository.ikev2Crendentials
+        let credentials = await ikev2CredentialsOnActor()
         XCTAssertNotNil(credentials, "IKEv2 credentials should be set after concurrent access")
         XCTAssertEqual(credentials?.username, "test-ikev2-user")
     }
@@ -557,12 +557,12 @@ class CredentialsRepositoryTests: XCTestCase {
 
         // When - fire multiple rapid consecutive calls
         for _ in 0..<5 {
-            await repository.updateServerConfig()
+            repository.updateServerConfig()
         }
 
         // Then - should not crash; the last call should complete and set credentials
         await waitUntil { self.mockLogger.logICalled }
-        let credentials = await repository.openVPNCrendentials
+        let credentials = await openVPNCredentialsOnActor()
         XCTAssertNotNil(credentials, "Final updateServerConfig call should set credentials")
     }
 
@@ -583,7 +583,7 @@ class CredentialsRepositoryTests: XCTestCase {
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<10 {
                 group.addTask {
-                    await self.repository.updateServerConfig()
+                    self.repository.updateServerConfig()
                 }
             }
         }
@@ -591,7 +591,7 @@ class CredentialsRepositoryTests: XCTestCase {
         // Then - should complete without crash
         // The actor ensures only one task runs at a time, previous ones are cancelled
         await waitUntil { self.mockLogger.logICalled }
-        let credentials = await repository.openVPNCrendentials
+        let credentials = await openVPNCredentialsOnActor()
         XCTAssertNotNil(credentials, "Credentials should be set after concurrent updates")
     }
 
@@ -611,7 +611,7 @@ class CredentialsRepositoryTests: XCTestCase {
             userSessionRepository: mockUserSessionRepository,
             logger: mockLogger
         )
-        weak var weakRepo = repo as AnyObject?
+        weak let weakRepo = repo as AnyObject?
 
         // When - release the strong reference
         repo = nil
@@ -634,5 +634,14 @@ class CredentialsRepositoryTests: XCTestCase {
         network.preferredProtocol = preferredProtocol ?? "Wireguard"
         network.preferredProtocolStatus = preferredProtocolStatus
         return WifiNetworkModel(from: network)
+    }
+
+    // The protocol getters run off the actor and race with an update still in flight.
+    private func openVPNCredentialsOnActor() async -> ServerCredentialsModel? {
+        await (repository as? CredentialsRepositoryImpl)?.openVPNCrendentials
+    }
+
+    private func ikev2CredentialsOnActor() async -> ServerCredentialsModel? {
+        await (repository as? CredentialsRepositoryImpl)?.ikev2Crendentials
     }
 }
