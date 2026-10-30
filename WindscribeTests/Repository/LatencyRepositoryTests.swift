@@ -265,6 +265,45 @@ class LatencyRepositoryTests: XCTestCase {
         await fulfillment(of: [updatePublished], timeout: 10.0)
     }
 
+    func testLoadLatencyRequestedDuringLaunchWaitLoadsAfterIt() async {
+        let data = createMockData()
+        setLocationDataWithoutTriggeringLatencyLoad(data)
+        mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
+
+        let pingStarted = expectation(description: "Every server was pinged")
+        pingStarted.expectedFulfillmentCount = data.serverMachines.count
+        let updatePublished = expectation(description: "Latency update was published")
+        mockPingManager.onPing = { pingStarted.fulfill() }
+        repository.latencyUpdatedTrigger
+            .sink { updatePublished.fulfill() }
+            .store(in: &cancellables)
+
+        try? await repository.loadLatency()
+        await fulfillment(of: [pingStarted, updatePublished], timeout: 10.0)
+    }
+
+    func testLoadLatencyRequestsDuringLaunchWaitRunOneLoad() async {
+        let data = createMockData()
+        setLocationDataWithoutTriggeringLatencyLoad(data)
+        mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
+        mockPingManager.pingDelayNanoseconds = 300_000_000
+
+        let pingStarted = expectation(description: "Every server was pinged once")
+        pingStarted.expectedFulfillmentCount = data.serverMachines.count
+        pingStarted.assertForOverFulfill = true
+        let updatePublished = expectation(description: "One latency update was published")
+        updatePublished.assertForOverFulfill = true
+        mockPingManager.onPing = { pingStarted.fulfill() }
+        repository.latencyUpdatedTrigger
+            .sink { updatePublished.fulfill() }
+            .store(in: &cancellables)
+
+        let firstLoad = Task { try? await self.repository.loadLatency() }
+        try? await repository.loadLatency()
+        await firstLoad.value
+        await fulfillment(of: [pingStarted, updatePublished], timeout: 10.0)
+    }
+
     // MARK: LoadStaticIpLatency Tests
 
     func testLoadStaticIpLatency() async {
@@ -357,7 +396,6 @@ class LatencyRepositoryTests: XCTestCase {
         setLocationDataWithoutTriggeringLatencyLoad(createMockData())
         mockVPNStateRepository.mockStatus = .disconnected
 
-        try? await Task.sleep(nanoseconds: 1_100_000_000)
         await repository.checkLocationsValidity()
 
         XCTAssertTrue(mockPingManager.pingCalled, "Should attempt to load latency when disconnected")
