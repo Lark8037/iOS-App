@@ -184,6 +184,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
             guard let path = proxyLogFilePath() else {
                 return false
             }
+            logger.logI("PacketTunnelProvider", "Starting local proxy: type=\(proxyInfo.proxyType)", flushImmediately: true)
             proxyStartRequested = true
             DispatchQueue.global(qos: .background).async {
                 let logFilePathCString = (path as NSString).utf8String

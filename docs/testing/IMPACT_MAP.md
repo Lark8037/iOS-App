@@ -61,6 +61,8 @@ Purchase → `verifyReceipt` → session refresh (`ReceiptVerificationServiceImp
   - `.connected`: clears failed servers and the one-time untrusted SSID; refreshes the IP for on-demand connects (`:44-65`).
   - `.disconnected`: `handleConnectError` (`:86`). An invalid session leads to logout or a profile reset plus forced session update (LM:97).
 
+**The status label reads the cached manager, not the running tunnel.** `getVPNConnectionInfo` parses the protocol from the cached OpenVPN manager's saved `.ovpn` (`ConfigurationsManager+Info.swift:22`). A switch inside the OpenVPN family (UDP, TCP, Stealth, WStunnel) stops the tunnel in `prepareNextManager`. The disconnect runs `getGeneralConnectError` → `loadTunnelManagers`, which replaces the cached instances (`ConfigurationsManager+Connect.swift:267`, `ConfigurationsManager.swift:142`). The connect then caches the instance it saved (`cacheTunnelManager`). Check the label, the result popup and the extension's `Starting local proxy: type=` line together (#1216).
+
 **On a successful connect** (`ConfigurationsManager+Connect.swift`): the bridge host is cleared (`:94`), and the connection count goes up (`:148`), which drives prompts (CVM:563: 2nd connect → push permission, 5th → Siri, every 3rd → review). Then IP pinning and a connectivity test (`:385-415`). A failover connect offers to save the protocol as preferred.
 
 **On a connect failure:** retries first (`VPNManager+Connect.swift:107-185`):
