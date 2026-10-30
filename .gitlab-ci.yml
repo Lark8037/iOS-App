@@ -24,7 +24,6 @@ stages:
   - build
   - prepare
   - deploy
-  - notify
 
 # ─── Rules templates ──────────────────────────────────────────────────────────
 
@@ -71,7 +70,7 @@ Build-tvOS:
 
 # Short-circuits scheduled deploys when no new commits landed on this ref
 # since the last successful scheduled deploy. Writes HAS_CHANGES=true|false
-# as a dotenv artifact; consumed by Deploy-iOS-Release and notify-codescribe.
+# as a dotenv artifact; consumed by Deploy-iOS-Release.
 precheck-changes:
   stage: prepare
   rules:
@@ -177,26 +176,3 @@ Update-tvOS-App-Store-Release-Notes:
   extends: Update-App-Store-Release-Notes
   script:
     - fastlane updateTVAppStoreReleaseNotes
-
-# ─── Notify ───────────────────────────────────────────────────────────────────
-
-notify-codescribe:
-  stage: notify
-  needs:
-    - job: Deploy-iOS-Release
-    - job: precheck-changes
-      optional: true
-      artifacts: true
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: on_success
-    - when: never
-  script:
-    - |
-      if [ "${HAS_CHANGES:-true}" != "true" ]; then
-        echo "Deploy was short-circuited (no changes); not pinging Codescribe."
-        exit 0
-      fi
-      curl -s -X POST "$SLACK_WEBHOOK_CODESCRIBE" \
-        -H "Content-Type: application/json" \
-        -d "{\"text\": \"<@U0ACAUUA6QL> deploy-ios-release completed pipeline=${CI_PIPELINE_URL} ref=${CI_COMMIT_REF_NAME}\"}"
