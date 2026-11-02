@@ -45,6 +45,7 @@ protocol ProtocolManagerType {
     func onConnectStateChange(state: NEVPNStatus)
     func saveCurrentWifiNetworks()
     func cancelFailoverTimer()
+    func stopFailoverCountdown()
 }
 
 class ProtocolManager: ProtocolManagerType {
@@ -612,5 +613,15 @@ extension ProtocolManager {
 
         // Stop the timer
         stopCountdownTimer()
+    }
+
+    /// Stops a running failover countdown without changing protocol priority, so a connection
+    /// the user started can't be replaced when the countdown ends.
+    func stopFailoverCountdown() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.countdownTimer != nil else { return }
+            self.logger.logI("ProtocolManager", "User started a connection - stopping failover countdown")
+            self.stopCountdownTimer()
+        }
     }
 }

@@ -451,6 +451,9 @@ extension ConnectionViewModel {
             }
 
             let nextProtocol = protocolManager.getProtocol()
+            if connectionType == .user {
+                protocolManager.stopFailoverCountdown()
+            }
             let locationID = locationsManager.getLastConnectionTarget()
             currentConnectionType = connectionType
             connectionTaskPublisher?.cancel()

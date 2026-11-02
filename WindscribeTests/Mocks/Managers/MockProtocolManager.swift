@@ -76,6 +76,7 @@ class MockProtocolManager: ProtocolManagerType {
     func onConnectStateChange(state: NEVPNStatus) {}
     func saveCurrentWifiNetworks() {}
     func cancelFailoverTimer() {}
+    func stopFailoverCountdown() {}
 
     // MARK: Helper Methods
 

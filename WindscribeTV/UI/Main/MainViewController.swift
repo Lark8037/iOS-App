@@ -532,7 +532,7 @@ class MainViewController: PreferredFocusedViewController {
                 enableConnectButton()
             }
         } else {
-            logger.logD("MainViewController", "User tapped to disconnect.")
+            logger.logI("MainViewController", "User tapped to disconnect.")
             disableVPNConnection()
         }
     }
