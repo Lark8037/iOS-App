@@ -43,6 +43,28 @@ def update_app_store_release_notes(version:, description:)
   end
 end
 
+# Concurrent jobs on one runner used to share a named simulator, so one job's install
+# killed another job's test host. Each run now gets its own simulator, deleted afterwards.
+TEST_SIMULATOR_DEVICE_TYPE = "iPhone 17 Pro"
+TEST_SIMULATOR_OS_VERSION = "26.5"
+
+def test_simulator_name
+  "WindscribeTests-#{ENV['CI_JOB_ID'] || Process.pid}"
+end
+
+def delete_simulator(name_or_udid)
+  sh("xcrun", "simctl", "shutdown", name_or_udid, log: false, error_callback: ->(_) {})
+  sh("xcrun", "simctl", "delete", name_or_udid, log: false, error_callback: ->(_) {})
+end
+
+def with_test_simulator
+  runtime = "com.apple.CoreSimulator.SimRuntime.iOS-#{TEST_SIMULATOR_OS_VERSION.tr('.', '-')}"
+  udid = sh("xcrun", "simctl", "create", test_simulator_name, TEST_SIMULATOR_DEVICE_TYPE, runtime).strip
+  yield
+ensure
+  delete_simulator(udid) if udid
+end
+
 def ci_build(scheme:, sign: false, build_number: nil, platform: "ios")
   args = []
   args << "CURRENT_PROJECT_VERSION=#{build_number}" if build_number
@@ -142,18 +164,25 @@ end
 
 desc "Runs tests"
 lane :test do
-  scan(
-    project: "Windscribe.xcodeproj",
-    # Explicit OS version skips scan's runtime auto-detection, which crashes when
-    # xcodebuild and simctl disagree on the SDK point version (Xcode 26.6: 26.5 vs 26.5.1)
-    device: "iPhone 17 Pro (26.5)",
-    scheme: "WindscribeTests",
-    clean: true,
-    fail_build: true,
-    output_directory: "test_logs",
-    output_types: "junit",
-    xcodebuild_formatter: "xcbeautify"
-  )
+  with_test_simulator do
+    scan(
+      project: "Windscribe.xcodeproj",
+      # Explicit OS version skips scan's runtime auto-detection, which crashes when
+      # xcodebuild and simctl disagree on the SDK point version (Xcode 26.6: 26.5 vs 26.5.1)
+      device: "#{test_simulator_name} (#{TEST_SIMULATOR_OS_VERSION})",
+      scheme: "WindscribeTests",
+      clean: true,
+      fail_build: true,
+      output_directory: "test_logs",
+      output_types: "junit",
+      xcodebuild_formatter: "xcbeautify"
+    )
+  end
+end
+
+desc "Deletes this job's test simulator (CI after_script, in case the test lane was interrupted)"
+lane :delete_test_simulator do
+  delete_simulator(test_simulator_name)
 end
 
 desc "Build the iOS app"

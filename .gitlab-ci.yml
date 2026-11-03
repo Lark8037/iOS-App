@@ -51,6 +51,8 @@ UnitTest:
   extends: .on_mr
   script:
     - fastlane test
+  after_script:
+    - fastlane delete_test_simulator
 
 # ─── Build ─────────────────────────────────────────────────────────────────────
 
