@@ -115,6 +115,9 @@ Deploy-iOS-Release:
   extends: .deploy-ios-base
   variables:
     BUILD_SCHEME: "Windscribe-Release"
+  retry:
+    max: 1
+    when: script_failure
   needs:
     - job: precheck-changes
       optional: true
