@@ -39,6 +39,7 @@ class SceneLifecycleHandlerImpl: SceneLifecycleHandler {
     func handleDidEnterBackground() {
         logger.logI("SceneLifecycleHandler", "App state changed to EnterBackground.")
         preferences.saveServerSettings(settings: WSNet.instance().currentPersistentSettings())
+        lifecycleManager.appEnteredBackground()
     }
 
     func handleWillEnterForeground() {

@@ -17,6 +17,7 @@ protocol LifecycleManagerType {
 
     func onAppStart()
     func appEnteredForeground()
+    func appEnteredBackground()
 }
 
 enum SessionRecoverySource {
@@ -232,6 +233,14 @@ class LifecycleManager: LifecycleManagerType {
         }
     }
 
+    /// App background.
+    func appEnteredBackground() {
+        guard let testTask else { return }
+        logger.logI("LifecycleManager", "App moved to background, cancelling the connectivity test.")
+        testTask.cancel()
+        self.testTask = nil
+    }
+
     private func testConnectivity() -> Task<Void, Error> {
         return Task { @MainActor in
             do {
@@ -242,6 +251,7 @@ class LifecycleManager: LifecycleManagerType {
             } catch is CancellationError {
                 return
             } catch {
+                if Task.isCancelled { return }
                 testTask = nil
                 self.logger.logE("LifecycleManager", "Connected to VPN but no internet. \(error)")
                 try await self.validateLocation()

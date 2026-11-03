@@ -26,7 +26,7 @@ Almost everything account-related flows through one place. `getSession` (SM:207)
 | Data-left footer, location and favourites tables, account settings, confirm email | `FreeAccountFooterView.swift:23`, `LocationsListTableViewDelegate.swift:115`, `FavNodesListTableViewDataSource+Delegate.swift:85`, `AccountSettingsViewModel.swift:103`, `ConfirmEmailViewModel.swift:71` |
 | Newer screens (Preferences, Account, Ghost account, Confirm email, Enter email) | through `LegacySessionProvider.sessionUpdates` (`Windscribe/Services/Protocols/SessionProviding.swift:38`) |
 
-**What triggers a session update:** app launch (LM:107) · foreground (LM:208) · a **60s timer** started by the main screen (SM:119) · routing-type change (SM:110) · login, signup and ghost claim · purchase and restore · push `user_downgraded` / `user_expired` (`PushNotificationManagerImpl.swift:64-70`) · VPN auth failure (`VPNManager+Connect.swift:165,214`) · disconnect for an invalid session or account limit (`VPNManager+ConnectionStatus.swift:97` → LM:97) · a failed fetch (SM:211) · the tunnel health check (`ControlPlane.swift:66`) on the next foreground · closing the in-app Safari sheet, opening account settings, returning to confirm email.
+**What triggers a session update:** app launch (LM:108) · foreground (LM:209) · a **60s timer** started by the main screen (SM:119) · routing-type change (SM:110) · login, signup and ghost claim · purchase and restore · push `user_downgraded` / `user_expired` (`PushNotificationManagerImpl.swift:64-70`) · VPN auth failure (`VPNManager+Connect.swift:165,214`) · disconnect for an invalid session or account limit (`VPNManager+ConnectionStatus.swift:97` → LM:98) · a failed fetch (SM:211) · the tunnel health check (`ControlPlane.swift:66`) on the next foreground · closing the in-app Safari sheet, opening account settings, returning to confirm email.
 
 **Neighbour checks when the session or account state changes:** the main screen's pro/free UI and popups, the location list (pro locations unlocked or locked), the selected and best location, WireGuard connect (keys may have been deleted), the tunnel staying up, and the Preferences and Account screens.
 
@@ -59,7 +59,7 @@ Purchase → `verifyReceipt` → session refresh (`ReceiptVerificationServiceImp
 - **Per state** (`VPNManager+ConnectionStatus.swift`):
   - `.connecting`: out of data → disable (`:40,101`).
   - `.connected`: clears failed servers and the one-time untrusted SSID; refreshes the IP for on-demand connects (`:44-65`).
-  - `.disconnected`: `handleConnectError` (`:86`). An invalid session leads to logout or a profile reset plus forced session update (LM:97).
+  - `.disconnected`: `handleConnectError` (`:86`). An invalid session leads to logout or a profile reset plus forced session update (LM:98).
 
 **The status label reads the cached manager, not the running tunnel.** `getVPNConnectionInfo` parses the protocol from the cached OpenVPN manager's saved `.ovpn` (`ConfigurationsManager+Info.swift:22`). A switch inside the OpenVPN family (UDP, TCP, Stealth, WStunnel) stops the tunnel in `prepareNextManager`. The disconnect runs `getGeneralConnectError` → `loadTunnelManagers`, which replaces the cached instances (`ConfigurationsManager+Connect.swift:267`, `ConfigurationsManager.swift:142`). The connect then caches the instance it saved (`cacheTunnelManager`). Check the label, the result popup and the extension's `Starting local proxy: type=` line together (#1216).
 
@@ -89,7 +89,7 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
 
 ## Server list refresh
 
-**Triggers:** app start (LM:120) · every session update, so **every 60s** (USR:85-88) · routing-type change (LLR:97) · location or pro status change and missing port map (SM:303-335) · login (SM:228,239) · `MainViewModelImpl.swift:579` · a `locationNotFound` connect error (`MainViewController+Bindings.swift:233`). Pull-to-refresh does **not** refetch the list, it only pings (`RefreshControls.swift:25`).
+**Triggers:** app start (LM:121) · every session update, so **every 60s** (USR:85-88) · routing-type change (LLR:97) · location or pro status change and missing port map (SM:303-335) · login (SM:228,239) · `MainViewModelImpl.swift:579` · a `locationNotFound` connect error (`MainViewController+Bindings.swift:233`). Pull-to-refresh does **not** refetch the list, it only pings (`RefreshControls.swift:25`).
 
 **Reactions** (`recomputeAndPublish`, LLR:148-150):
 - datacenters → latency run (`LatencyRepository.swift:90`)
@@ -117,7 +117,7 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
 
 ## App lifecycle
 
-- **Launch** (`AppDelegate.swift:52-57`): migrations, language, `onAppStart` (LM:107), install record, country-override reset, pending receipt check. `onAppStart` does:
+- **Launch** (`AppDelegate.swift:52-57`): migrations, language, `onAppStart` (LM:108), install record, country-override reset, pending receipt check. `onAppStart` does:
   - profile recovery after an app update
   - session update
   - anti-censorship refresh
@@ -127,13 +127,13 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
   Several services also start work as soon as they're created: the protocol refresh, best location, and the session timer.
 - **Foreground**:
   - Resets the remembered good protocol after 12h (`SceneLifecycleHandler.swift:46`).
-  - Then `appEnteredForeground` (LM:208):
-    - the kill-switch check (a disconnected kill-switch profile is disabled; a connected one gets 3 IP tests, then location validation and a reconnect)
+  - Then `appEnteredForeground` (LM:209):
+    - the kill-switch check (a disconnected kill-switch profile is disabled; a connected one gets one WSNet tunnel test, and a failure leads to location validation and a reconnect)
     - session recovery, anti-censorship refresh
     - notifications (hourly)
     - server config
     - pending URLs, Siri activities and shortcuts (`MainViewController.swift:175-181`)
-- **Background / terminate**: WSNet persistent settings are saved (`SceneLifecycleHandler.swift:41,57`).
+- **Background / terminate**: WSNet persistent settings are saved (`SceneLifecycleHandler.swift:41,58`). Background also cancels an in-flight foreground tunnel test (`appEnteredBackground`), so a test left hanging during suspension doesn't count as "no internet" and reconnect (#1238). The next foreground runs a fresh test.
 
 ## What the extensions share with the app
 
@@ -143,7 +143,7 @@ Preferences live in the `group.com.windscribe.vpn` app group (`PreferencesImpl.s
 | --- | --- | --- |
 | WireGuardTunnel (`WireGuardTunnel/PacketTunnelProvider.swift`) | Custom config flag (`:81`); WireGuard address, PSK, allowed IPs, endpoint, public key, port, DNS (`WgCredentials.swift:12-25`); private key from the keychain (`:65,81`); circumvent flag and unblock params (`:228`); DNS (`:119`) | `TunnelStoppedForAppUpdate` (`:191`), wake time (`:226`) |
 | PacketTunnel (OpenVPN) | `.ovpn` and credentials from the profile's provider configuration (`:88-119`); TLS server name and circumvent flag (`:192-199`); DNS (`:294`) | — |
-| Both, through `ControlPlane.swift` | Session auth hash, revision, routing type, `userStatus` (`:84,125-129`) | `DisconnectReason` (`:113`), which the app acts on at the next foreground (LM:158) |
+| Both, through `ControlPlane.swift` | Session auth hash, revision, routing type, `userStatus` (`:84,125-129`) | `DisconnectReason` (`:113`), which the app acts on at the next foreground (LM:159) |
 | HomeWidget, AppIntents | Active manager; city, nickname, country code (`HomeWidget.swift:50,73-75`); last node and pinned IP (`AppIntents/Intents/Connect.swift:90-103`) | — |
 
 ## Couplings that are easy to miss
@@ -159,7 +159,7 @@ Preferences live in the `group.com.windscribe.vpn` app group (`PreferencesImpl.s
 9. **Switching between Wi-Fi and cellular resets the protocol failover history.**
 10. **Marking the current Wi-Fi trusted disconnects at once** and rewrites the on-demand rules.
 11. **DNS and circumvent changes can take effect without the app reconnecting**, when the OS restarts the tunnel on demand and the extension re-reads shared storage.
-12. **Siri, widget and Shortcuts connects don't rebuild the config.** They start the last saved profile (`AppIntents/Intents/Connect.swift:61-64`); the app finds out only through the status notification. The foreground kill-switch reconnect (LM:298) also bypasses the main screen: no sounds, counters or failover.
+12. **Siri, widget and Shortcuts connects don't rebuild the config.** They start the last saved profile (`AppIntents/Intents/Connect.swift:61-64`); the app finds out only through the status notification. The foreground kill-switch reconnect (LM:299) also bypasses the main screen: no sounds, counters or failover.
 13. **Tapping a location connects even when disconnected** (`LocationListViewModel.swift:70` → `forceReconnect`).
 14. **Logout leaves the widget showing the last location.** Its location keys aren't cleared.
 15. **Dead wiring to ignore:** `SessionRepository.swift` isn't registered anywhere, `becameActiveTrigger` has no subscriber, `ProtocolManager.onConnectStateChange` has no caller, and `isFromProtocolFailover` / `isFromProtocolChange` are set (`ProtocolSwitchViewModel.swift:114-115`) but never reset.
