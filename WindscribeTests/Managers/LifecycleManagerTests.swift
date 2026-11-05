@@ -87,6 +87,34 @@ struct LifecycleManagerTests {
         #expect(!logger.errorMessages.contains { $0.contains("Connected to VPN but no internet") })
     }
 
+    @Test("A test that fails after the user disconnected doesn't reconnect")
+    func disconnectDuringTestDoesNotReconnect() async throws {
+        sut.appEnteredForeground()
+        let task = try #require(sut.testTask)
+        await ipRepository.waitForTunnelTests(1)
+
+        vpnStateRepository.mockStatus = .disconnected
+        ipRepository.failPendingTest()
+        _ = await task.result
+
+        #expect(sut.testTask == nil)
+        #expect(!logger.errorMessages.contains { $0.contains("Connected to VPN but no internet") })
+    }
+
+    @Test("A test that fails while the user switches location doesn't reconnect")
+    func switchDuringTestDoesNotReconnect() async throws {
+        sut.appEnteredForeground()
+        let task = try #require(sut.testTask)
+        await ipRepository.waitForTunnelTests(1)
+
+        vpnStateRepository.configurationState = .configuring
+        ipRepository.failPendingTest()
+        _ = await task.result
+
+        #expect(sut.testTask == nil)
+        #expect(!logger.errorMessages.contains { $0.contains("Connected to VPN but no internet") })
+    }
+
     @Test("The next foreground starts a fresh test after a cancelled one")
     func foregroundAfterBackgroundStartsNewTest() async throws {
         sut.appEnteredForeground()

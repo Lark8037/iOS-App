@@ -128,7 +128,7 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
 - **Foreground**:
   - Resets the remembered good protocol after 12h (`SceneLifecycleHandler.swift:46`).
   - Then `appEnteredForeground` (LM:209):
-    - the kill-switch check (a disconnected kill-switch profile is disabled; a connected one gets one WSNet tunnel test, and a failure leads to location validation and a reconnect)
+    - the kill-switch check (a disconnected kill-switch profile is disabled; a connected one gets one WSNet tunnel test, and a failure leads to location validation and a reconnect, but only while the VPN is still connected and the app isn't connecting or disconnecting, so a test that fails after the user disconnected or switched location does nothing (#1248))
     - session recovery, anti-censorship refresh
     - notifications (hourly)
     - server config
@@ -159,7 +159,7 @@ Preferences live in the `group.com.windscribe.vpn` app group (`PreferencesImpl.s
 9. **Switching between Wi-Fi and cellular resets the protocol failover history.**
 10. **Marking the current Wi-Fi trusted disconnects at once** and rewrites the on-demand rules.
 11. **DNS and circumvent changes can take effect without the app reconnecting**, when the OS restarts the tunnel on demand and the extension re-reads shared storage.
-12. **Siri, widget and Shortcuts connects don't rebuild the config.** They start the last saved profile (`AppIntents/Intents/Connect.swift:61-64`); the app finds out only through the status notification. The foreground kill-switch reconnect (LM:299) also bypasses the main screen: no sounds, counters or failover.
+12. **Siri, widget and Shortcuts connects don't rebuild the config.** They start the last saved profile (`AppIntents/Intents/Connect.swift:61-64`); the app finds out only through the status notification. The foreground kill-switch reconnect (LM:303) also bypasses the main screen: no sounds, counters or failover.
 13. **Tapping a location connects even when disconnected** (`LocationListViewModel.swift:70` → `forceReconnect`).
 14. **Logout leaves the widget showing the last location.** Its location keys aren't cleared.
 15. **Dead wiring to ignore:** `SessionRepository.swift` isn't registered anywhere, `becameActiveTrigger` has no subscriber, `ProtocolManager.onConnectStateChange` has no caller, and `isFromProtocolFailover` / `isFromProtocolChange` are set (`ProtocolSwitchViewModel.swift:114-115`) but never reset.

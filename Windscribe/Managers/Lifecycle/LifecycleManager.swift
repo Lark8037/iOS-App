@@ -253,6 +253,10 @@ class LifecycleManager: LifecycleManagerType {
             } catch {
                 if Task.isCancelled { return }
                 testTask = nil
+                if !vpnStateRepository.isConnected() || vpnStateRepository.configurationState != .initial {
+                    self.logger.logI("LifecycleManager", "Connectivity test failed after the connection changed, not reconnecting. \(error)")
+                    return
+                }
                 self.logger.logE("LifecycleManager", "Connected to VPN but no internet. \(error)")
                 try await self.validateLocation()
             }
