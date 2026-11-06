@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Esto elimina de forma permanente el registro de depuración almacenado en este dispositivo.";
 "Debug log cleared" = "Registro de depuración borrado";
 "Unable to clear the debug log" = "No se pudo borrar el registro de depuración";
+"Hydra profile" = "Perfil de hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Conéctate a Windscribe a través de un servidor hydra privado. Se aplica a WireGuard.";
+"Couldn't import the hydra profile" = "No se pudo importar el perfil de hydra";
+"Can't reach your hydra server" = "No se puede acceder a tu servidor hydra";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe no pudo conectarse a través del servidor hydra en %@. Comprueba que esté en ejecución (hydra doctor) o elimina el perfil de hydra en Preferencias → Conexión para conectarte sin él.";
+"Hydra needs WireGuard" = "Hydra necesita WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ está configurado para conectarse a través de tu servidor hydra, que solo funciona con WireGuard. Elige WireGuard o Automático, o elimina el perfil de hydra en Preferencias → Conexión.";
+"%@ (not in the server list)" = "%@ (no está en la lista de servidores)";
+"All locations" = "Todas las ubicaciones";
+"+1 more location" = "+1 ubicación más";
+"+%d more locations" = "+%d ubicaciones más";
+"Select this location to connect through your hydra server." = "Selecciona esta ubicación para conectarte a través de tu servidor hydra.";
+"Select one of these locations to connect through your hydra server." = "Selecciona una de estas ubicaciones para conectarte a través de tu servidor hydra.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "El perfil de hydra importado no está en uso. Esta versión de la app no puede leerlo. Elimínalo e impórtalo de nuevo.";

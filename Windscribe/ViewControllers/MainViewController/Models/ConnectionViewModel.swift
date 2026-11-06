@@ -61,6 +61,7 @@ protocol ConnectionViewModelType {
     var reloadLocationsTrigger: PassthroughSubject<String, Never> { get }
     var reviewRequestTrigger: PassthroughSubject<Void, Never> { get }
     var showPreferredProtocolView: PassthroughSubject<String, Never> { get }
+    var showHydraFailureTrigger: PassthroughSubject<(title: String, message: String), Never> { get }
 
     var vpnManager: VPNManager { get }
     var appReviewManager: AppReviewManaging { get }
@@ -115,6 +116,7 @@ class ConnectionViewModel: ConnectionViewModelType {
     let reloadLocationsTrigger = PassthroughSubject<String, Never>()
     let reviewRequestTrigger = PassthroughSubject<Void, Never>()
     let showPreferredProtocolView = PassthroughSubject<String, Never>()
+    let showHydraFailureTrigger = PassthroughSubject<(title: String, message: String), Never>()
 
     let combineVpnInfo = PassthroughSubject<VPNConnectionInfo?, Never>()
 
@@ -669,6 +671,13 @@ extension ConnectionViewModel {
             showAuthFailureTrigger.send(())
         case let .customConfigMissingCredentials(customConfig):
             showEditCustomConfigTrigger.send(customConfig)
+        case let .hydraUnreachable(entry):
+            // Handled here, so no protocol failover: a hydra-fronted location stays disconnected.
+            showHydraFailureTrigger.send((title: TextsAsset.Connection.hydraUnreachableTitle,
+                                          message: String(format: TextsAsset.Connection.hydraUnreachableMessage, entry)))
+        case let .hydraNeedsWireGuard(location):
+            showHydraFailureTrigger.send((title: TextsAsset.Connection.hydraNeedsWireGuardTitle,
+                                          message: String(format: TextsAsset.Connection.hydraNeedsWireGuardMessage, location)))
         }
         return true
     }

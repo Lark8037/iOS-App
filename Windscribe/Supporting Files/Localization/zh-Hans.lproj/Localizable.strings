@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "这将永久删除存储在此设备上的调试日志。";
 "Debug log cleared" = "调试日志已清除";
 "Unable to clear the debug log" = "无法清除调试日志";
+"Hydra profile" = "hydra 配置文件";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "通过私有 hydra 服务器连接到 Windscribe。适用于 WireGuard。";
+"Couldn't import the hydra profile" = "无法导入 hydra 配置文件";
+"Can't reach your hydra server" = "无法访问你的 hydra 服务器";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe 无法通过位于 %@ 的 hydra 服务器连接。请检查服务器是否正在运行（hydra doctor），或在“偏好设置 → 连接”中移除 hydra 配置文件，以不经 hydra 直接连接。";
+"Hydra needs WireGuard" = "hydra 需要 WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ 已设置为通过你的 hydra 服务器连接，而该服务器仅支持 WireGuard。请选择 WireGuard 或“自动”，或在“偏好设置 → 连接”中移除 hydra 配置文件。";
+"%@ (not in the server list)" = "%@（不在服务器列表中）";
+"All locations" = "所有地点";
+"+1 more location" = "+1 个其他地点";
+"+%d more locations" = "+%d 个其他地点";
+"Select this location to connect through your hydra server." = "选择此地点，通过你的 hydra 服务器连接。";
+"Select one of these locations to connect through your hydra server." = "选择其中一个地点，通过你的 hydra 服务器连接。";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "已导入的 hydra 配置文件未在使用。此版本的应用无法读取它。请移除后重新导入。";

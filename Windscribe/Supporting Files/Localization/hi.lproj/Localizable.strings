@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "इससे इस डिवाइस पर संग्रहीत डीबग लॉग स्थायी रूप से हट जाता है।";
 "Debug log cleared" = "डीबग लॉग साफ़ कर दिया गया";
 "Unable to clear the debug log" = "डीबग लॉग साफ़ नहीं किया जा सका";
+"Hydra profile" = "hydra प्रोफ़ाइल";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "किसी निजी hydra सर्वर के ज़रिए Windscribe से कनेक्ट करें। WireGuard पर लागू होता है।";
+"Couldn't import the hydra profile" = "hydra प्रोफ़ाइल आयात नहीं हो सकी";
+"Can't reach your hydra server" = "आपके hydra सर्वर तक नहीं पहुँचा जा सका";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe %@ पर मौजूद hydra सर्वर के ज़रिए कनेक्ट नहीं हो सका। जाँचें कि वह चल रहा है (hydra doctor), या इसके बिना कनेक्ट करने के लिए प्राथमिकताएँ → जोड़ना में जाकर hydra प्रोफ़ाइल हटाएँ।";
+"Hydra needs WireGuard" = "hydra के लिए WireGuard ज़रूरी है";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ आपके hydra सर्वर के ज़रिए कनेक्ट होने के लिए सेट है, जो केवल WireGuard के साथ काम करता है। WireGuard या स्वचालित चुनें, या प्राथमिकताएँ → जोड़ना में जाकर hydra प्रोफ़ाइल हटाएँ।";
+"%@ (not in the server list)" = "%@ (सर्वर सूची में नहीं है)";
+"All locations" = "सभी स्थान";
+"+1 more location" = "+1 और स्थान";
+"+%d more locations" = "+%d और स्थान";
+"Select this location to connect through your hydra server." = "अपने hydra सर्वर के ज़रिए कनेक्ट करने के लिए यह स्थान चुनें।";
+"Select one of these locations to connect through your hydra server." = "अपने hydra सर्वर के ज़रिए कनेक्ट करने के लिए इनमें से कोई एक स्थान चुनें।";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "आयात की गई hydra प्रोफ़ाइल उपयोग में नहीं है। ऐप का यह संस्करण इसे पढ़ नहीं सकता। इसे हटाएँ और फिर से आयात करें।";

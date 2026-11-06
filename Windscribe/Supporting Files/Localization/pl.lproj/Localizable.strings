@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Spowoduje to trwałe usunięcie dziennika błędów zapisanego na tym urządzeniu.";
 "Debug log cleared" = "Dziennik błędów wyczyszczony";
 "Unable to clear the debug log" = "Nie można wyczyścić dziennika błędów";
+"Hydra profile" = "Profil hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Łącz się z Windscribe przez prywatny serwer hydra. Dotyczy WireGuard.";
+"Couldn't import the hydra profile" = "Nie udało się zaimportować profilu hydra";
+"Can't reach your hydra server" = "Nie można połączyć się z Twoim serwerem hydra";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe nie może połączyć się przez serwer hydra pod adresem %@. Sprawdź, czy działa (hydra doctor), lub usuń profil hydra w Preferencje → Połączenie, aby łączyć się bez niego.";
+"Hydra needs WireGuard" = "Hydra wymaga WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ ma ustawione łączenie przez Twój serwer hydra, który działa tylko z WireGuard. Wybierz WireGuard lub Automatycznie albo usuń profil hydra w Preferencje → Połączenie.";
+"%@ (not in the server list)" = "%@ (brak na liście serwerów)";
+"All locations" = "Wszystkie lokalizacje";
+"+1 more location" = "+1 lokalizacja więcej";
+"+%d more locations" = "Więcej lokalizacji: +%d";
+"Select this location to connect through your hydra server." = "Wybierz tę lokalizację, aby łączyć się przez Twój serwer hydra.";
+"Select one of these locations to connect through your hydra server." = "Wybierz jedną z tych lokalizacji, aby łączyć się przez Twój serwer hydra.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "Zaimportowany profil hydra nie jest używany. Ta wersja aplikacji nie może go odczytać. Usuń go i zaimportuj ponownie.";

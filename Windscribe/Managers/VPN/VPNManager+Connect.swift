@@ -182,7 +182,10 @@ extension VPNManagerImpl {
                 }
                 self.preferences.saveIgnorePinIP(status: false)
                 return Fail(error: error).eraseToAnyPublisher()
-            }.eraseToAnyPublisher()
+            }
+            // Retries above stay on a hydra front; once they are used up the connect ends there (fail closed).
+            .mapError { self.configManager.hydraFailClosed($0, locationID: id) }
+            .eraseToAnyPublisher()
     }
 
     private func connectionSettings(for connectionType: ConnectionType,

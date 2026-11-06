@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Журнал налагодження, збережений на цьому пристрої, буде видалено назавжди.";
 "Debug log cleared" = "Журнал налагодження очищено";
 "Unable to clear the debug log" = "Не вдалося очистити журнал налагодження";
+"Hydra profile" = "Профіль hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Підключення до Windscribe через приватний сервер hydra. Працює з WireGuard.";
+"Couldn't import the hydra profile" = "Не вдалося імпортувати профіль hydra";
+"Can't reach your hydra server" = "Немає зв’язку з вашим сервером hydra";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe не вдалося підключитися через сервер hydra за адресою %@. Переконайтеся, що його запущено (hydra doctor), або видаліть профіль hydra у розділі Вподобання → Підключення, щоб підключатися без нього.";
+"Hydra needs WireGuard" = "Для hydra потрібен WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ налаштовано на підключення через ваш сервер hydra, який працює лише з WireGuard. Виберіть WireGuard або Авто чи видаліть профіль hydra у розділі Вподобання → Підключення.";
+"%@ (not in the server list)" = "%@ (немає в списку серверів)";
+"All locations" = "Усі розташування";
+"+1 more location" = "Ще +1 розташування";
+"+%d more locations" = "Ще розташувань: +%d";
+"Select this location to connect through your hydra server." = "Виберіть це розташування, щоб підключитися через ваш сервер hydra.";
+"Select one of these locations to connect through your hydra server." = "Виберіть одне з цих розташувань, щоб підключитися через ваш сервер hydra.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "Імпортований профіль hydra не використовується. Ця версія застосунку не може його прочитати. Видаліть його та імпортуйте знову.";

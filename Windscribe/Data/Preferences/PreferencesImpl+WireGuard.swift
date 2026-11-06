@@ -132,7 +132,34 @@ extension PreferencesImpl {
             SharedKeys.serverEndPoint,
             SharedKeys.serverHostName,
             SharedKeys.serverPublicKey,
-            SharedKeys.wgPort
+            SharedKeys.wgPort,
+            SharedKeys.serverDatacenterId
         ])
+    }
+
+    // Hydra profile. Holds no credentials, so it is not part of the cleanup above.
+    func saveHydraProfile(_ json: String?) {
+        setString(json, forKey: SharedKeys.hydraProfile)
+    }
+
+    func getHydraProfile() -> String? {
+        return getString(forKey: SharedKeys.hydraProfile)
+    }
+
+    func saveHydraRequestedPort(_ port: String?) {
+        setString(port, forKey: SharedKeys.hydraRequestedPort)
+    }
+
+    func getHydraRequestedPort() -> String? {
+        return getString(forKey: SharedKeys.hydraRequestedPort)
+    }
+
+    func saveWireGuardServerDatacenterId(_ id: Int?) {
+        setInt(id, forKey: SharedKeys.serverDatacenterId)
+    }
+
+    func getWireGuardServerDatacenterId() -> Int? {
+        // 0 when none was saved, which no front has.
+        return getInt(forKey: SharedKeys.serverDatacenterId)
     }
 }

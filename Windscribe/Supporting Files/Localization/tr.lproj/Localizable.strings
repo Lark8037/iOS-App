@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Bu işlem, bu cihazda saklanan debug kaydını kalıcı olarak siler.";
 "Debug log cleared" = "Debug kaydı temizlendi";
 "Unable to clear the debug log" = "Debug kaydı temizlenemedi";
+"Hydra profile" = "hydra profili";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Windscribe'a özel bir hydra sunucusu üzerinden bağlanın. WireGuard için geçerlidir.";
+"Couldn't import the hydra profile" = "hydra profili içe aktarılamadı";
+"Can't reach your hydra server" = "hydra sunucunuza ulaşılamıyor";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe, %@ adresindeki hydra sunucusu üzerinden bağlanamadı. Sunucunun çalıştığını kontrol edin (hydra doctor) veya onsuz bağlanmak için Ayarlar → Bağlantı bölümünden hydra profilini kaldırın.";
+"Hydra needs WireGuard" = "hydra için WireGuard gerekli";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@, yalnızca WireGuard ile çalışan hydra sunucunuz üzerinden bağlanacak şekilde ayarlı. WireGuard veya Otomatik seçin ya da Ayarlar → Bağlantı bölümünden hydra profilini kaldırın.";
+"%@ (not in the server list)" = "%@ (sunucu listesinde yok)";
+"All locations" = "Tüm konumlar";
+"+1 more location" = "+1 konum daha";
+"+%d more locations" = "+%d konum daha";
+"Select this location to connect through your hydra server." = "hydra sunucunuz üzerinden bağlanmak için bu konumu seçin.";
+"Select one of these locations to connect through your hydra server." = "hydra sunucunuz üzerinden bağlanmak için bu konumlardan birini seçin.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "İçe aktarılan hydra profili kullanılmıyor. Uygulamanın bu sürümü onu okuyamıyor. Kaldırıp yeniden içe aktarın.";

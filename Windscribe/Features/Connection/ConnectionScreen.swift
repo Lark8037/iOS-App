@@ -14,6 +14,9 @@ struct ConnectionScreen: View {
     @Environment(\.preferencesWriting) private var preferencesWriting
     @Environment(\.portMapProviding) private var portMapProviding
     @Environment(\.dnsSettingsManaging) private var dnsSettingsManaging
+    @Environment(\.hydraProfileStoring) private var hydraProfileStoring
+    @Environment(\.hydraReconnecting) private var hydraReconnecting
+    @Environment(\.serverProviding) private var serverProviding
     @Environment(\.logger) private var logger
     @Environment(\.lookAndFeel) private var lookAndFeel
 
@@ -23,6 +26,9 @@ struct ConnectionScreen: View {
             preferencesWriting: preferencesWriting,
             portMapProviding: portMapProviding,
             dnsSettingsManaging: dnsSettingsManaging,
+            hydraProfileStoring: hydraProfileStoring,
+            hydraReconnecting: hydraReconnecting,
+            serverProviding: serverProviding,
             logger: logger
         ))
         .navigationTitle(TextsAsset.Connection.title)
@@ -52,6 +58,11 @@ private struct ConnectionContentView: View {
             if let url = viewModel.safariURL {
                 SafariView(url: url)
             }
+        }
+        .alert(TextsAsset.Connection.hydraProfileImportFailed, isPresented: $bindable.showingHydraImportError) {
+            Button(TextsAsset.ok, role: .cancel) { }
+        } message: {
+            Text(viewModel.hydraImportErrorMessage)
         }
         .task {
             await viewModel.startObservers()

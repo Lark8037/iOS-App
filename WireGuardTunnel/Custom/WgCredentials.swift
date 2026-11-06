@@ -20,6 +20,8 @@ class WgCredentials {
 
     var serverEndPoint: String?
     var serverHostName: String?
+    /// The datacenter's id, nil for a static IP. Hydra fronts match on it.
+    var serverDatacenterId: Int?
     var serverSupportsIPv6: Bool = false
     var serverPublicKey: String?
     var port: String?
@@ -43,6 +45,7 @@ class WgCredentials {
 
         serverEndPoint = preferences.getWireGuardServerEndpoint()
         serverHostName = preferences.getWireGuardServerHostname()
+        serverDatacenterId = preferences.getWireGuardServerDatacenterId()
         serverPublicKey = preferences.getWireGuardServerPublicKey()
         serverSupportsIPv6 = preferences.getWireGuardServerSupportsIPv6()
         port = preferences.getWireGuardServerPort()
@@ -129,14 +132,16 @@ class WgCredentials {
         preferences.saveWireGuardDNS(dns)
     }
 
-    func setNodeToConnect(serverEndPoint: String, serverHostName: String, serverPublicKey: String, port: String, ipv6: Int) {
+    func setNodeToConnect(serverEndPoint: String, serverHostName: String, serverPublicKey: String, port: String, ipv6: Int, datacenterId: Int? = nil) {
         self.serverEndPoint = serverEndPoint
         self.serverHostName = serverHostName
+        self.serverDatacenterId = datacenterId
         self.serverPublicKey = serverPublicKey
         self.port = port
         self.serverSupportsIPv6 = ipv6 != 0
         preferences.saveWireGuardServerEndpoint(serverEndPoint)
         preferences.saveWireGuardServerHostname(serverHostName)
+        preferences.saveWireGuardServerDatacenterId(datacenterId)
         preferences.saveWireGuardServerPublicKey(serverPublicKey)
         preferences.saveWireGuardServerSupportsIPv6(serverSupportsIPv6)
         preferences.saveWireGuardServerPort(port)

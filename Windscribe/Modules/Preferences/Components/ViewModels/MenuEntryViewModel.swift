@@ -81,6 +81,14 @@ enum MenuEntryTintColor: Hashable {
     }
 }
 
+/// How a `.text` row draws its text.
+enum MenuEntryTextStyle: Hashable {
+    /// Something the user has to notice and act on: the title color, heavier than a row title.
+    case prominent
+    /// Supporting text, drawn like an entry's description.
+    case secondary
+}
+
 enum MenuEntryActionType: Hashable {
     case multiple(currentOption: String, options: [MenuOption], parentId: Int)
     case toggle(isSelected: Bool, parentId: Int)
@@ -95,6 +103,8 @@ enum MenuEntryActionType: Hashable {
     case file(value: String, fileTypes: [UTType], parentId: Int)
     case infoLink(message: String, parentId: Int)
     case field(value: String, placeHolder: String, parentId: Int)
+    /// Text only, no control.
+    case text(value: String, style: MenuEntryTextStyle, parentId: Int)
 
     var imageName: String? {
         switch self {
@@ -127,7 +137,8 @@ enum MenuEntryActionType: Hashable {
             let .buttonFile(_, _, parentId),
             let .buttonFileExport(_, _, parentId),
             let .infoLink(_, parentId),
-            let .field(_, _, parentId):
+            let .field(_, _, parentId),
+            let .text(_, _, parentId):
             return parentId
         }
     }

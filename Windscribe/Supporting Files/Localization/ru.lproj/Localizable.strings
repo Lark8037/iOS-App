@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Журнал отладки, сохранённый на этом устройстве, будет удалён безвозвратно.";
 "Debug log cleared" = "Журнал отладки очищен";
 "Unable to clear the debug log" = "Не удалось очистить журнал отладки";
+"Hydra profile" = "Профиль hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Подключение к Windscribe через частный сервер hydra. Работает с WireGuard.";
+"Couldn't import the hydra profile" = "Не удалось импортировать профиль hydra";
+"Can't reach your hydra server" = "Нет связи с вашим сервером hydra";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe не удалось подключиться через сервер hydra по адресу %@. Убедитесь, что он запущен (hydra doctor), или удалите профиль hydra в разделе Настройки → Соединение, чтобы подключаться без него.";
+"Hydra needs WireGuard" = "Для hydra нужен WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ настроен на подключение через ваш сервер hydra, который работает только с WireGuard. Выберите WireGuard или Авто либо удалите профиль hydra в разделе Настройки → Соединение.";
+"%@ (not in the server list)" = "%@ (нет в списке серверов)";
+"All locations" = "Все локации";
+"+1 more location" = "Ещё +1 локация";
+"+%d more locations" = "Ещё локаций: +%d";
+"Select this location to connect through your hydra server." = "Выберите эту локацию, чтобы подключиться через ваш сервер hydra.";
+"Select one of these locations to connect through your hydra server." = "Выберите одну из этих локаций, чтобы подключиться через ваш сервер hydra.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "Импортированный профиль hydra не используется. Эта версия приложения не может его прочитать. Удалите его и импортируйте снова.";

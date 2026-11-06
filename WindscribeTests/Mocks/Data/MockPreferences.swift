@@ -821,6 +821,7 @@ class MockPreferences: Preferences {
         mockWireGuardServerHostname = nil
         mockWireGuardServerPublicKey = nil
         mockWireGuardServerPort = nil
+        mockWireGuardServerDatacenterId = nil
         mockWireGuardServerSupportsIPv6 = false
         mockWireGuardHashedCIDR = nil
         mockWireGuardHashedCIDRv6 = nil
@@ -976,4 +977,35 @@ class MockPreferences: Preferences {
         mockDidMigrateRealmToGRDB = value
     }
 
+    // MARK: - Hydra profile
+
+    var mockHydraProfile: String?
+
+    func saveHydraProfile(_ json: String?) {
+        mockHydraProfile = json
+    }
+
+    func getHydraProfile() -> String? {
+        return mockHydraProfile
+    }
+
+    var mockHydraRequestedPort: String?
+
+    func saveHydraRequestedPort(_ port: String?) {
+        mockHydraRequestedPort = port
+    }
+
+    func getHydraRequestedPort() -> String? {
+        return mockHydraRequestedPort
+    }
+
+    var mockWireGuardServerDatacenterId: Int?
+
+    func saveWireGuardServerDatacenterId(_ id: Int?) {
+        mockWireGuardServerDatacenterId = id
+    }
+
+    func getWireGuardServerDatacenterId() -> Int? {
+        return mockWireGuardServerDatacenterId
+    }
 }

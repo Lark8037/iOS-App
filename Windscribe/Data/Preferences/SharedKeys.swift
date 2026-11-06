@@ -150,6 +150,11 @@ enum SharedKeys {
     // Proxy
     static let tlsServerName: String = "tlsServerName"
 
+    // Hydra profile
+    static let hydraProfile = "hydraProfile"
+    static let hydraRequestedPort = "hydraRequestedPort"
+    static let serverDatacenterId = "serverDatacenterId"
+
 
     /// Cached plist dictionary to avoid repeated file I/O
     private static let plistDictionary: [String: Any] = {

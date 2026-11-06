@@ -611,6 +611,38 @@ enum TextsAsset {
         static var tlsServerNameValueFieldDescription: String {
             return "Enter TLS server name (optional)".localized
         }
+
+        static var hydraProfile: String { "Hydra profile".localized }
+        static var hydraProfileDescription: String {
+            return "Connect to Windscribe through a private hydra server. Applies to WireGuard.".localized
+        }
+        static var hydraProfileImport: String { "Import".localized }
+        static var hydraProfileImportFailed: String { "Couldn't import the hydra profile".localized }
+        static var hydraUnreachableTitle: String { "Can't reach your hydra server".localized }
+        /// `%@` is the hydra entry, `ip:port`.
+        static var hydraUnreachableMessage: String {
+            return "Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it.".localized
+        }
+        static var hydraNeedsWireGuardTitle: String { "Hydra needs WireGuard".localized }
+        /// `%@` is the location name.
+        static var hydraNeedsWireGuardMessage: String {
+            return "%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection.".localized
+        }
+        /// `%@` is the profile's location label or datacenter hostname, for a datacenter the server list doesn't have.
+        static var hydraProfileLocationNotListed: String { "%@ (not in the server list)".localized }
+        static var hydraProfileAllLocations: String { "All locations".localized }
+        static var hydraProfileOneMoreLocation: String { "+1 more location".localized }
+        /// `%d` is the number of locations not listed, two or more.
+        static var hydraProfileMoreLocations: String { "+%d more locations".localized }
+        static var hydraProfileSelectLocation: String {
+            return "Select this location to connect through your hydra server.".localized
+        }
+        static var hydraProfileSelectOneOfLocations: String {
+            return "Select one of these locations to connect through your hydra server.".localized
+        }
+        static var hydraProfileNotInUse: String {
+            return "The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again.".localized
+        }
     }
 
     static var learnMore: String {

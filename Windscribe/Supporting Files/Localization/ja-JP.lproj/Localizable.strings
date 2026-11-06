@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "この端末に保存されているデバッグログを完全に削除します。";
 "Debug log cleared" = "デバッグログを消去しました";
 "Unable to clear the debug log" = "デバッグログを消去できませんでした";
+"Hydra profile" = "hydraプロファイル";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "プライベートなhydraサーバー経由でWindscribeに接続します。WireGuardに適用されます。";
+"Couldn't import the hydra profile" = "hydraプロファイルをインポートできませんでした";
+"Can't reach your hydra server" = "hydraサーバーに到達できません";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribeは%@のhydraサーバー経由で接続できませんでした。サーバーが稼働しているか確認するか（hydra doctor）、環境設定 → 接続でhydraプロファイルを削除して、hydraなしで接続してください。";
+"Hydra needs WireGuard" = "HydraにはWireGuardが必要です";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@はhydraサーバー経由で接続するよう設定されていますが、hydraはWireGuardでのみ動作します。WireGuardまたは自動を選択するか、環境設定 → 接続でhydraプロファイルを削除してください。";
+"%@ (not in the server list)" = "%@（サーバーリストにありません）";
+"All locations" = "すべての場所";
+"+1 more location" = "他1か所";
+"+%d more locations" = "他%dか所";
+"Select this location to connect through your hydra server." = "hydraサーバー経由で接続するには、この場所を選択してください。";
+"Select one of these locations to connect through your hydra server." = "hydraサーバー経由で接続するには、これらの場所のいずれかを選択してください。";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "インポートしたhydraプロファイルは使用されていません。このバージョンのアプリでは読み込めません。削除してから、もう一度インポートしてください。";

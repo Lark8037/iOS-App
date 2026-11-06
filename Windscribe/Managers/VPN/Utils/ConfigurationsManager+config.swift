@@ -36,6 +36,10 @@ extension ConfigurationsManager {
                 return try await openConfigFromCustomConfig(locationID: locationId)
             }
         }
+        // connectAsync already turned this into WireGuard or refused it; this guards every other caller.
+        if proto != VPNProtocolType.wireGuard.identifier, let fronting = hydraFronting(locationID: location) {
+            throw VPNConfigurationErrors.hydraNeedsWireGuard(location: fronting.locationName)
+        }
         if VPNProtocolType.openVPNIdentifiers.contains(proto) {
             return try await buildOpenVPNConfig(location: location, proto: proto, port: port, userSettings: userSettings)
         } else if proto == VPNProtocolType.iKEv2.identifier {
@@ -122,13 +126,19 @@ extension ConfigurationsManager {
         }
         switch connectionTargetType {
         case .server:
-            let locationDatacenter = try locationsManager.getLocationDatacenter(from: location)
-            let server = try geServerFrom(datacenterId: locationDatacenter.1.id)
-            let ip = server.ip3
+            let datacenter = try locationsManager.getLocationDatacenter(from: location).1
+            let server = try geServerFrom(datacenterId: datacenter.id)
             let hostname = server.hostname
-            let publickey = locationDatacenter.1.wgPubkey
-            locationListRepository.saveLastConnectedHost(for: hostname, with: locationDatacenter.1.id)
-            try await updateWireguardConfig(ip: ip, hostname: hostname, serverPublicKey: publickey, port: port, ipv6: server.ipv6, vpnSettings: vpnSettings)
+            let publickey = datacenter.wgPubkey
+            // A hydra front fronts the whole datacenter: the server is picked as usual, and only where packets go
+            // changes. The rest of the WireGuard config stays the same.
+            let endpoint = HydraPeerEndpoint(front: hydraFront(for: datacenter), nodeAddress: server.ip3, port: port)
+            if let front = endpoint.front {
+                logger.logI("ConfigurationsManager", "Selected hydra entry \(front.redactedEntryEndpoint) for \(front.datacenter)")
+            }
+            preferences.saveHydraRequestedPort(endpoint.front == nil ? nil : port)
+            locationListRepository.saveLastConnectedHost(for: hostname, with: datacenter.id)
+            try await updateWireguardConfig(ip: endpoint.address, hostname: hostname, datacenterId: datacenter.id, serverPublicKey: publickey, port: endpoint.port, ipv6: server.ipv6, vpnSettings: vpnSettings)
             return try await wgConfigurationFromPath(path: FilePaths.wireGuard, nodeId: Int32(exactly: server.id) ?? 0)
 
         case .staticIP:
@@ -141,7 +151,9 @@ extension ConfigurationsManager {
             let hostname = node.hostname
             let publickey = staticLocation.wgPublicKey
             locationListRepository.saveLastConnectedHost(for: hostname, with: locationId)
-            try await updateWireguardConfig(ip: ip, hostname: hostname, serverPublicKey: publickey, port: port, ipv6: 0, vpnSettings: vpnSettings)
+            // No datacenter: a static IP is never fronted, here or in the tunnel extension.
+            preferences.saveHydraRequestedPort(nil)
+            try await updateWireguardConfig(ip: ip, hostname: hostname, datacenterId: nil, serverPublicKey: publickey, port: port, ipv6: 0, vpnSettings: vpnSettings)
             return try await wgConfigurationFromPath(path: FilePaths.wireGuard)
 
         default:
@@ -150,8 +162,9 @@ extension ConfigurationsManager {
     }
 
     /// Gets Wireguard configuration from Api and saves to file.
-    private func updateWireguardConfig(ip: String, hostname: String, serverPublicKey: String, port: String, ipv6: Int, vpnSettings: VPNUserSettings) async throws {
-        wgCredentials.setNodeToConnect(serverEndPoint: ip, serverHostName: hostname, serverPublicKey: serverPublicKey, port: port, ipv6: ipv6)
+    /// `datacenterId` is nil for a static IP; the tunnel extension matches hydra fronts on it.
+    private func updateWireguardConfig(ip: String, hostname: String, datacenterId: Int?, serverPublicKey: String, port: String, ipv6: Int, vpnSettings: VPNUserSettings) async throws {
+        wgCredentials.setNodeToConnect(serverEndPoint: ip, serverHostName: hostname, serverPublicKey: serverPublicKey, port: port, ipv6: ipv6, datacenterId: datacenterId)
         wgCredentials.deleteOldestKey = vpnSettings.deleteOldestKey
         return try await wgRepository.getCredentials(
             request: WireguardConfigRequest(
@@ -488,6 +501,10 @@ extension ConfigurationsManager {
                 let isFreeUser = userSessionRepository.sessionModel?.isPremium == false
                 if isFreeUser, locationDatacenter.1.isPremiumOnly {
                     throw VPNConfigurationErrors.invalidConnectionTargetType
+                }
+                // Falling back to another location would leave the hydra front: keep the fronted one.
+                if hydraFronting(locationID: lastLocation) != nil {
+                    return lastLocation
                 }
                 _ = try await geServerFrom(datacenterId: locationDatacenter.1.id)
                 return lastLocation

@@ -32,7 +32,20 @@ extension ConfigurationsManager {
     /// - Returns: An `AnyPublisher<State, Error>` publisher that emits values of type `State` over time, providing updates
     ///   on the current state of the connection (e.g., connecting, validating, connected). In the event of an error, the
     ///   publisher terminates with an `VPNConnectionErrors`.
-    func connectAsync(locationID: String, proto: String, port: String, vpnSettings: VPNUserSettings, connectionType: ConnectionType = .user) -> AnyPublisher<VPNConnectionState, Error> {
+    func connectAsync(locationID: String, proto requestedProto: String, port requestedPort: String, vpnSettings: VPNUserSettings, connectionType: ConnectionType = .user) -> AnyPublisher<VPNConnectionState, Error> {
+        // Every app-driven attempt passes here, so a hydra-fronted location never gets another protocol.
+        let proto: String
+        let port: String
+        switch hydraConnectDecision(locationID: locationID, proto: requestedProto, port: requestedPort) {
+        case .unfronted:
+            proto = requestedProto
+            port = requestedPort
+        case let .wireGuard(wireGuardPort):
+            proto = VPNProtocolType.wireGuard.identifier
+            port = wireGuardPort
+        case let .refuse(error):
+            return Fail(error: error).eraseToAnyPublisher()
+        }
         let progressPublisher = PassthroughSubject<VPNConnectionState, Error>()
         let attemptId = vpnSettings.connectionAttemptId
         var nextManager: NEVPNManager?

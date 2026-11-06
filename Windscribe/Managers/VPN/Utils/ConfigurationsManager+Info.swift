@@ -24,10 +24,15 @@ extension ConfigurationsManager {
               let conf = manager as? NETunnelProviderManager else { return nil }
         if let wgConfig = conf.tunnelConfiguration,
            let hostAndPort = wgConfig.peers.first?.endpoint?.stringRepresentation.splitToArray(separator: ":") {
+            let selectedPort = HydraProfile.reportedPort(address: hostAndPort[0],
+                                                         port: hostAndPort[1],
+                                                         requestedPort: preferences.getHydraRequestedPort(),
+                                                         savedAddress: preferences.getWireGuardServerEndpoint(),
+                                                         savedPort: preferences.getWireGuardServerPort())
             #if os(iOS)
-                return VPNConnectionInfo(selectedProtocol: VPNProtocolType.wireGuard.identifier, selectedPort: hostAndPort[1], status: manager.connection.status, server: hostAndPort[0], killSwitch: manager.protocolConfiguration?.includeAllNetworks ?? false, onDemand: manager.isOnDemandEnabled)
+                return VPNConnectionInfo(selectedProtocol: VPNProtocolType.wireGuard.identifier, selectedPort: selectedPort, status: manager.connection.status, server: hostAndPort[0], killSwitch: manager.protocolConfiguration?.includeAllNetworks ?? false, onDemand: manager.isOnDemandEnabled)
             #else
-                return VPNConnectionInfo(selectedProtocol: VPNProtocolType.wireGuard.identifier, selectedPort: hostAndPort[1], status: manager.connection.status, server: hostAndPort[0], killSwitch: false, onDemand: manager.isOnDemandEnabled)
+                return VPNConnectionInfo(selectedProtocol: VPNProtocolType.wireGuard.identifier, selectedPort: selectedPort, status: manager.connection.status, server: hostAndPort[0], killSwitch: false, onDemand: manager.isOnDemandEnabled)
             #endif
         }
         guard let neProtocol = conf.protocolConfiguration as? NETunnelProviderProtocol,

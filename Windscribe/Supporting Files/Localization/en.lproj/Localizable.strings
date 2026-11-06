@@ -69,3 +69,17 @@
 "This permanently deletes the debug log stored on this device." = "This permanently deletes the debug log stored on this device.";
 "Debug log cleared" = "Debug log cleared";
 "Unable to clear the debug log" = "Unable to clear the debug log";
+"Hydra profile" = "Hydra profile";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Connect to Windscribe through a private hydra server. Applies to WireGuard.";
+"Couldn't import the hydra profile" = "Couldn't import the hydra profile";
+"Can't reach your hydra server" = "Can't reach your hydra server";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it.";
+"Hydra needs WireGuard" = "Hydra needs WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection.";
+"%@ (not in the server list)" = "%@ (not in the server list)";
+"All locations" = "All locations";
+"+1 more location" = "+1 more location";
+"+%d more locations" = "+%d more locations";
+"Select this location to connect through your hydra server." = "Select this location to connect through your hydra server.";
+"Select one of these locations to connect through your hydra server." = "Select one of these locations to connect through your hydra server.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again.";

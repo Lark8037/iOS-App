@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Isto elimina permanentemente o log de depuração guardado neste dispositivo.";
 "Debug log cleared" = "Log de depuração limpo";
 "Unable to clear the debug log" = "Não foi possível limpar o log de depuração";
+"Hydra profile" = "Perfil hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Ligue-se ao Windscribe através de um servidor hydra privado. Aplica-se ao WireGuard.";
+"Couldn't import the hydra profile" = "Não foi possível importar o perfil hydra";
+"Can't reach your hydra server" = "Não é possível contactar o seu servidor hydra";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "O Windscribe não conseguiu estabelecer ligação através do servidor hydra em %@. Verifique se está em execução (hydra doctor) ou remova o perfil hydra em Preferências → Ligação para se ligar sem ele.";
+"Hydra needs WireGuard" = "O hydra requer WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ está configurado para se ligar através do seu servidor hydra, que só funciona com WireGuard. Escolha WireGuard ou Automático, ou remova o perfil hydra em Preferências → Ligação.";
+"%@ (not in the server list)" = "%@ (não está na lista de servidores)";
+"All locations" = "Todos os locais";
+"+1 more location" = "+1 local";
+"+%d more locations" = "+%d locais";
+"Select this location to connect through your hydra server." = "Selecione este local para se ligar através do seu servidor hydra.";
+"Select one of these locations to connect through your hydra server." = "Selecione um destes locais para se ligar através do seu servidor hydra.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "O perfil hydra importado não está a ser utilizado. Esta versão da app não o consegue ler. Remova-o e importe-o novamente.";

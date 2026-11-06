@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Tindakan ini menghapus secara permanen log debug yang tersimpan di perangkat ini.";
 "Debug log cleared" = "Log debug dihapus";
 "Unable to clear the debug log" = "Tidak dapat menghapus log debug";
+"Hydra profile" = "Profil hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Sambungkan ke Windscribe melalui server hydra pribadi. Berlaku untuk WireGuard.";
+"Couldn't import the hydra profile" = "Tidak dapat mengimpor profil hydra";
+"Can't reach your hydra server" = "Tidak dapat menjangkau server hydra Anda";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe tidak dapat tersambung melalui server hydra di %@. Pastikan server berjalan (hydra doctor), atau hapus profil hydra di Preferensi → Sambungan untuk tersambung tanpanya.";
+"Hydra needs WireGuard" = "Hydra memerlukan WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ diatur untuk tersambung melalui server hydra Anda, yang hanya berfungsi dengan WireGuard. Pilih WireGuard atau Otomatis, atau hapus profil hydra di Preferensi → Sambungan.";
+"%@ (not in the server list)" = "%@ (tidak ada di daftar server)";
+"All locations" = "Semua lokasi";
+"+1 more location" = "+1 lokasi lainnya";
+"+%d more locations" = "+%d lokasi lainnya";
+"Select this location to connect through your hydra server." = "Pilih lokasi ini untuk tersambung melalui server hydra Anda.";
+"Select one of these locations to connect through your hydra server." = "Pilih salah satu lokasi ini untuk tersambung melalui server hydra Anda.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "Profil hydra yang diimpor tidak digunakan. Versi aplikasi ini tidak dapat membacanya. Hapus lalu impor lagi.";

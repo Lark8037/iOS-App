@@ -301,4 +301,14 @@ protocol Preferences: Sendable {
     // Proxy info
     func getTlsServerName() -> String?
     func saveTlsServerName(value: String)
+
+    // Hydra profile: `HydraProfile` as JSON, saved after the profile file was validated at import
+    func saveHydraProfile(_ json: String?)
+    func getHydraProfile() -> String?
+    // WireGuard port the app chose when a hydra entry replaced it; nil when the node is dialled directly.
+    func saveHydraRequestedPort(_ port: String?)
+    func getHydraRequestedPort() -> String?
+    // Id of the datacenter the saved WireGuard peer belongs to; nil for a static IP.
+    func saveWireGuardServerDatacenterId(_ id: Int?)
+    func getWireGuardServerDatacenterId() -> Int?
 }

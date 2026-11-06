@@ -271,6 +271,16 @@ struct MenuEntryActionView: View {
                           placeHolder: placeHolder,
                           parentId: parentId,
                           action: action)
+        case let .text(value, style, _):
+            switch style {
+            case .prominent:
+                Text(value)
+                    .foregroundColor(.from(.titleColor, isDarkMode))
+                    .font(.semiBold(.callout))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            case .secondary:
+                MenuInfoText(isDarkMode: isDarkMode, text: value)
+            }
         }
     }
 }

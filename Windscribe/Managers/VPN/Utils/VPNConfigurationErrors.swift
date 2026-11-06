@@ -27,6 +27,10 @@ enum VPNConfigurationErrors: Error, CustomStringConvertible, Equatable {
     case networkIsOffline
     case privacyNotAccepted
     case customConfigMissingCredentials(CustomConfigModel)
+    /// A hydra-fronted location could not be reached through its front (`entry` is `ip:port`).
+    case hydraUnreachable(entry: String)
+    /// A hydra-fronted location was asked for a protocol other than WireGuard.
+    case hydraNeedsWireGuard(location: String)
 
     var description: String {
         switch self {
@@ -66,6 +70,13 @@ enum VPNConfigurationErrors: Error, CustomStringConvertible, Equatable {
             return "You have used all your data."
         case .accountBanned:
             return "Your account is banned for misuse."
+        case let .hydraUnreachable(entry):
+            // For logs: the entry is often also the user's own egress address. The alert shows it in full.
+            let parts = entry.split(separator: ":", maxSplits: 1)
+            let redacted = parts.count == 2 ? "\(String(parts[0]).redactedIP):\(parts[1])" : entry.redactedIP
+            return "Couldn't connect through the hydra entry \(redacted)."
+        case let .hydraNeedsWireGuard(location):
+            return "\(location) connects through a hydra front, which needs WireGuard."
         }
     }
 }

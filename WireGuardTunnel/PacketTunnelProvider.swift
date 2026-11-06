@@ -86,6 +86,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
         }
 
         self.logger.logI("PacketTunnelProvider", "Passed wg credentials initialzed check.", flushImmediately: true)
+        useHydraFrontIfNeeded()
 
         guard let tunnelProviderProtocol = protocolConfiguration as? NETunnelProviderProtocol,
               var tunnelConfiguration = tunnelProviderProtocol.asTunnelConfiguration()
@@ -239,6 +240,22 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
     override func sleep(completionHandler: @escaping () -> Void) {
         logger.logI("PacketTunnelProvider", "Device going to sleep.", flushImmediately: true)
         completionHandler()
+    }
+
+    /// Always-on restarts skip the app, so the saved peer may predate the hydra profile. A datacenter a front names is
+    /// only ever dialled through that front. The match is on the datacenter the app saved with the credentials, so a
+    /// static IP, which saves none, is never redirected.
+    private func useHydraFrontIfNeeded() {
+        guard let front = HydraProfile.frontForSavedTunnel(profile: HydraProfile.saved(preferences.getHydraProfile()),
+                                                           isCustomConfig: preferences.isCustomConfigSelected(),
+                                                           savedDatacenterId: wgCrendentials.serverDatacenterId,
+                                                           savedEndpoint: wgCrendentials.serverEndPoint,
+                                                           savedPort: wgCrendentials.port) else {
+            return
+        }
+        logger.logI("PacketTunnelProvider", "Selected hydra entry \(front.redactedEntryEndpoint) for \(front.datacenter)", flushImmediately: true)
+        wgCrendentials.serverEndPoint = front.entryIp
+        wgCrendentials.port = front.entryPort
     }
 
     // MARK: - TunnelCredentialsManaging

@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "Thao tác này sẽ xóa vĩnh viễn nhật ký gỡ lỗi được lưu trên thiết bị này.";
 "Debug log cleared" = "Đã xóa nhật ký gỡ lỗi";
 "Unable to clear the debug log" = "Không thể xóa nhật ký gỡ lỗi";
+"Hydra profile" = "Hồ sơ hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "Kết nối với Windscribe qua máy chủ hydra riêng. Áp dụng cho WireGuard.";
+"Couldn't import the hydra profile" = "Không thể nhập hồ sơ hydra";
+"Can't reach your hydra server" = "Không thể kết nối tới máy chủ hydra của bạn";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe không thể kết nối qua máy chủ hydra tại %@. Hãy kiểm tra xem máy chủ có đang chạy không (hydra doctor), hoặc xóa hồ sơ hydra trong Cài đặt → Kết nối để kết nối mà không dùng nó.";
+"Hydra needs WireGuard" = "hydra cần WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ được đặt để kết nối qua máy chủ hydra của bạn, vốn chỉ hoạt động với WireGuard. Hãy chọn WireGuard hoặc Tự động, hoặc xóa hồ sơ hydra trong Cài đặt → Kết nối.";
+"%@ (not in the server list)" = "%@ (không có trong danh sách máy chủ)";
+"All locations" = "Tất cả địa điểm";
+"+1 more location" = "+1 địa điểm khác";
+"+%d more locations" = "+%d địa điểm khác";
+"Select this location to connect through your hydra server." = "Chọn địa điểm này để kết nối qua máy chủ hydra của bạn.";
+"Select one of these locations to connect through your hydra server." = "Chọn một trong các địa điểm này để kết nối qua máy chủ hydra của bạn.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "Hồ sơ hydra đã nhập không được sử dụng. Phiên bản ứng dụng này không thể đọc hồ sơ đó. Hãy xóa và nhập lại.";

@@ -208,4 +208,18 @@ extension EnvironmentValues {
     @Entry var referAndSharing: any ReferAndSharing = LegacyReferAndShareManager(
         legacy: Assembler.resolve(ReferAndShareManager.self)
     )
+
+    /// Imported hydra profile (Preferences > Connection).
+    @Entry var hydraProfileStoring: any HydraProfileStoring = HydraProfileStore(
+        preferences: Assembler.resolve(Preferences.self),
+        logger: Assembler.resolve(FileLogger.self)
+    )
+
+    /// Reconnects a live connection that a hydra profile change moves onto or off a front.
+    @Entry var hydraReconnecting: any HydraReconnecting = HydraReconnector(
+        locationsManager: Assembler.resolve(LocationsManager.self),
+        vpnStateRepository: Assembler.resolve(VPNStateRepository.self),
+        protocolManager: Assembler.resolve(ProtocolManagerType.self),
+        logger: Assembler.resolve(FileLogger.self)
+    )
 }

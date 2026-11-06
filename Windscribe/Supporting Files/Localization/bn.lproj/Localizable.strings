@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "এটি এই ডিভাইসে সংরক্ষিত ডিবাগ লগ স্থায়ীভাবে মুছে ফেলবে।";
 "Debug log cleared" = "ডিবাগ লগ পরিষ্কার করা হয়েছে";
 "Unable to clear the debug log" = "ডিবাগ লগ পরিষ্কার করা যায়নি";
+"Hydra profile" = "hydra প্রোফাইল";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "একটি ব্যক্তিগত hydra সার্ভারের মাধ্যমে Windscribe-এ সংযুক্ত হন। WireGuard-এর ক্ষেত্রে প্রযোজ্য।";
+"Couldn't import the hydra profile" = "hydra প্রোফাইল আমদানি করা যায়নি";
+"Can't reach your hydra server" = "আপনার hydra সার্ভারে পৌঁছানো যাচ্ছে না";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "Windscribe %@-এ থাকা hydra সার্ভারের মাধ্যমে সংযুক্ত হতে পারেনি। এটি চালু আছে কিনা দেখুন (hydra doctor), অথবা এটি ছাড়া সংযুক্ত হতে পছন্দসমূহ → সংযোগ থেকে hydra প্রোফাইলটি সরান।";
+"Hydra needs WireGuard" = "hydra-র জন্য WireGuard প্রয়োজন";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "%@ আপনার hydra সার্ভারের মাধ্যমে সংযুক্ত হওয়ার জন্য সেট করা আছে, যা শুধু WireGuard-এর সাথে কাজ করে। WireGuard বা অটো বেছে নিন, অথবা পছন্দসমূহ → সংযোগ থেকে hydra প্রোফাইলটি সরান।";
+"%@ (not in the server list)" = "%@ (সার্ভার তালিকায় নেই)";
+"All locations" = "সব স্থান";
+"+1 more location" = "+আরও 1টি স্থান";
+"+%d more locations" = "+আরও %dটি স্থান";
+"Select this location to connect through your hydra server." = "আপনার hydra সার্ভারের মাধ্যমে সংযুক্ত হতে এই স্থানটি নির্বাচন করুন।";
+"Select one of these locations to connect through your hydra server." = "আপনার hydra সার্ভারের মাধ্যমে সংযুক্ত হতে এই স্থানগুলোর একটি নির্বাচন করুন।";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "আমদানি করা hydra প্রোফাইলটি ব্যবহার হচ্ছে না। অ্যাপের এই সংস্করণ এটি পড়তে পারে না। এটি সরিয়ে আবার আমদানি করুন।";

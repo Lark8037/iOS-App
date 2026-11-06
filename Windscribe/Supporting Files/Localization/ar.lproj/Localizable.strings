@@ -540,3 +540,17 @@
 "This permanently deletes the debug log stored on this device." = "يؤدي هذا إلى حذف سجل التصحيح المخزن على هذا الجهاز نهائيًا.";
 "Debug log cleared" = "تم مسح سجل التصحيح";
 "Unable to clear the debug log" = "تعذر مسح سجل التصحيح";
+"Hydra profile" = "ملف تعريف hydra";
+"Connect to Windscribe through a private hydra server. Applies to WireGuard." = "اتصل بـ Windscribe عبر خادم hydra خاص. ينطبق على WireGuard.";
+"Couldn't import the hydra profile" = "تعذّر استيراد ملف تعريف hydra";
+"Can't reach your hydra server" = "تعذّر الوصول إلى خادم hydra الخاص بك";
+"Windscribe couldn't connect through the hydra server at %@. Check that it's running (hydra doctor), or remove the hydra profile in Preferences → Connection to connect without it." = "تعذّر على Windscribe الاتصال عبر خادم hydra على %@. تحقق من أنه يعمل (hydra doctor)، أو أزل ملف تعريف hydra من التفضيلات → اتصال للاتصال بدونه.";
+"Hydra needs WireGuard" = "يتطلب hydra بروتوكول WireGuard";
+"%@ is set to connect through your hydra server, which works with WireGuard only. Choose WireGuard or Auto, or remove the hydra profile in Preferences → Connection." = "تم ضبط %@ للاتصال عبر خادم hydra الخاص بك، والذي يعمل مع WireGuard فقط. اختر WireGuard أو آلي، أو أزل ملف تعريف hydra من التفضيلات → اتصال.";
+"%@ (not in the server list)" = "%@ (غير موجود في قائمة الخوادم)";
+"All locations" = "جميع المواقع";
+"+1 more location" = "+1 موقع إضافي";
+"+%d more locations" = "+%d مواقع إضافية";
+"Select this location to connect through your hydra server." = "اختر هذا الموقع للاتصال عبر خادم hydra الخاص بك.";
+"Select one of these locations to connect through your hydra server." = "اختر أحد هذه المواقع للاتصال عبر خادم hydra الخاص بك.";
+"The imported hydra profile is not in use. This version of the app can't read it. Remove it and import it again." = "ملف تعريف hydra المستورد غير مستخدم. لا يمكن لهذا الإصدار من التطبيق قراءته. أزله واستورده مرة أخرى.";
