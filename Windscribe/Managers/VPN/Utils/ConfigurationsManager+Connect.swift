@@ -28,11 +28,13 @@ extension ConfigurationsManager {
     ///   - proto: Protocol identifier to use for the connection (for example, `VPNProtocolType.wireGuard.identifier`).
     ///   - port: A `String` representing the port number  such as "443"
     ///   - vpnSettings: A `VPNUserSettings` object containing user-specific VPN configuration options such as allowLan
+    ///   - stopActiveTunnelFirst: Stop the current tunnel before building the configuration. Pass `true` when that tunnel
+    ///     just failed a connectivity test, so the configuration API calls don't go through it and time out.
     ///
     /// - Returns: An `AnyPublisher<State, Error>` publisher that emits values of type `State` over time, providing updates
     ///   on the current state of the connection (e.g., connecting, validating, connected). In the event of an error, the
     ///   publisher terminates with an `VPNConnectionErrors`.
-    func connectAsync(locationID: String, proto requestedProto: String, port requestedPort: String, vpnSettings: VPNUserSettings, connectionType: ConnectionType = .user) -> AnyPublisher<VPNConnectionState, Error> {
+    func connectAsync(locationID: String, proto requestedProto: String, port requestedPort: String, vpnSettings: VPNUserSettings, connectionType: ConnectionType = .user, stopActiveTunnelFirst: Bool = false) -> AnyPublisher<VPNConnectionState, Error> {
         // Every app-driven attempt passes here, so a hydra-fronted location never gets another protocol.
         let proto: String
         let port: String
@@ -56,6 +58,12 @@ extension ConfigurationsManager {
             guard let self = self else { return }
             do {
                 try? await nextManager?.loadFromPreferences()
+
+                if stopActiveTunnelFirst && hasActiveTunnel() {
+                    self.logger.logI("VPNConfiguration", "Stopping the current tunnel before building configuration, it failed its connectivity test.")
+                    try? await disconnectAllManagers()
+                    guard !Task.isCancelled else { return }
+                }
 
                 progressPublisher.send(.update("Building configuration..."))
                 let config = try await tryBuildingConfig(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
@@ -246,28 +254,15 @@ extension ConfigurationsManager {
                                    port: String,
                                    vpnSettings: VPNUserSettings) async throws -> VPNConfiguration {
         do {
-            let config: VPNConfiguration? = try await withCheckedThrowingContinuation { continuation in
-                let state = ConfigBuildTimeoutState(continuation: continuation)
-                let buildTask = Task { [weak self] in
-                    guard let self = self else { return }
-                    do {
-                        let config = try await self.buildConfig(location: locationID,
-                                                                proto: proto,
-                                                                port: port,
-                                                                userSettings: vpnSettings)
-                        state.resume(.success(config))
-                    } catch {
-                        state.resume(.failure(error))
-                    }
-                }
-                state.setTask(buildTask)
-
-                DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
-                    state.resume(.failure(VPNConfigurationErrors.connectionTimeout))
-                }
+            do {
+                return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
+            } catch where isAPIUnreachable(error) && hasActiveTunnel() {
+                // The API calls go through the current tunnel. If it passes no traffic, they can't succeed until it stops.
+                if Task.isCancelled { throw error }
+                logger.logI("VPNConfiguration", "Building configuration failed while a tunnel is up, disconnecting it and retrying. \(error)")
+                try? await disconnectAllManagers()
+                return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
             }
-            guard let config else { throw VPNConfigurationErrors.connectionTimeout }
-            return config
         } catch {
             throw classifyConfigurationError(
                 error,
@@ -275,6 +270,45 @@ extension ConfigurationsManager {
                 attemptId: vpnSettings.connectionAttemptId
             )
         }
+    }
+
+    private func buildConfigWithTimeout(locationID: String,
+                                        proto: String,
+                                        port: String,
+                                        vpnSettings: VPNUserSettings) async throws -> VPNConfiguration {
+        let config: VPNConfiguration? = try await withCheckedThrowingContinuation { continuation in
+            let state = ConfigBuildTimeoutState(continuation: continuation)
+            let buildTask = Task { [weak self] in
+                guard let self = self else { return }
+                do {
+                    let config = try await self.buildConfig(location: locationID,
+                                                            proto: proto,
+                                                            port: port,
+                                                            userSettings: vpnSettings)
+                    state.resume(.success(config))
+                } catch {
+                    state.resume(.failure(error))
+                }
+            }
+            state.setTask(buildTask)
+
+            DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+                state.resume(.failure(VPNConfigurationErrors.connectionTimeout))
+            }
+        }
+        guard let config else { throw VPNConfigurationErrors.connectionTimeout }
+        return config
+    }
+
+    private func isAPIUnreachable(_ error: Error) -> Bool {
+        if let apiError = error as? Errors {
+            return apiError == .failOverFailed || apiError == .unknownError
+        }
+        return (error as? VPNConfigurationErrors) == .connectionTimeout
+    }
+
+    private func hasActiveTunnel() -> Bool {
+        managers.contains { $0.connection.status == .connected || $0.connection.status == .connecting }
     }
 
     func getGeneralConnectError() async -> VPNConfigurationErrors? {
@@ -476,18 +510,7 @@ extension ConfigurationsManager {
         Task {
             progressPublisher.send(.update("Retrieving active VPN manager..."))
             do {
-                let managers = (try? await getAllManagers()) ?? []
-                for activeManager in managers {
-                    progressPublisher.send(.update("Active VPN manager found, starting disconnection process..."))
-#if os(iOS)
-                    activeManager.protocolConfiguration?.includeAllNetworks = false
-#endif
-                    activeManager.isOnDemandEnabled = false
-                    try await saveToPreferences(manager: activeManager)
-                    activeManager.connection.stopVPNTunnel()
-                    try? await waitForDisconnection(manager: activeManager)
-                    progressPublisher.send(.update("VPN disconnection initiated."))
-                }
+                try await disconnectAllManagers(progressPublisher: progressPublisher)
                 progressPublisher.send(.update("VPN disconnection finished."))
                 progressPublisher.send(completion: .finished)
             } catch {
@@ -496,6 +519,22 @@ extension ConfigurationsManager {
             }
         }
         return progressPublisher.eraseToAnyPublisher()
+    }
+
+    /// Turn off include all networks and on demand on every manager, then stop its tunnel.
+    private func disconnectAllManagers(progressPublisher: PassthroughSubject<VPNConnectionState, Error>? = nil) async throws {
+        let managers = (try? await getAllManagers()) ?? []
+        for activeManager in managers {
+            progressPublisher?.send(.update("Active VPN manager found, starting disconnection process..."))
+#if os(iOS)
+            activeManager.protocolConfiguration?.includeAllNetworks = false
+#endif
+            activeManager.isOnDemandEnabled = false
+            try await saveToPreferences(manager: activeManager)
+            activeManager.connection.stopVPNTunnel()
+            try? await waitForDisconnection(manager: activeManager)
+            progressPublisher?.send(.update("VPN disconnection initiated."))
+        }
     }
 
     /// Disconnect all connected managers except one being used for next protocol.

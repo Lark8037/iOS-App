@@ -28,6 +28,7 @@ struct LifecycleManagerTests {
     init() {
         vpnStateRepository.mockStatus = .connected
         vpnStateRepository.configurationState = .initial
+        vpnStateRepository.vpnInfo.send(Self.info(status: .connected))
         let preferences = MockPreferences()
         let locationsManager = MockLocationsManager()
         let configManager = ConfigurationsManager(
@@ -130,6 +131,67 @@ struct LifecycleManagerTests {
         #expect(ipRepository.tunnelTestCount == 2)
         sut.appEnteredBackground()
         ipRepository.failPendingTest()
+    }
+
+    @Test("A cold launch tests a connected tunnel once the VPN state loads")
+    func coldLaunchTestsOnceStateLoads() async throws {
+        vpnStateRepository.vpnInfo.send(nil)
+        vpnStateRepository.mockStatus = .disconnected
+
+        sut.appEnteredForeground()
+        #expect(sut.testTask != nil)
+        #expect(ipRepository.tunnelTestCount == 0)
+
+        vpnStateRepository.mockStatus = .connected
+        vpnStateRepository.vpnInfo.send(Self.info(status: .connected))
+        await ipRepository.waitForTunnelTests(1)
+
+        #expect(ipRepository.tunnelTestCount == 1)
+        sut.appEnteredBackground()
+        ipRepository.failPendingTest()
+    }
+
+    @Test("A cold launch doesn't test when the loaded VPN state is disconnected")
+    func coldLaunchSkipsDisconnectedTunnel() async throws {
+        vpnStateRepository.vpnInfo.send(nil)
+        vpnStateRepository.mockStatus = .disconnected
+
+        sut.appEnteredForeground()
+        let task = try #require(sut.testTask)
+        vpnStateRepository.vpnInfo.send(Self.info(status: .disconnected))
+        _ = await task.result
+
+        #expect(sut.testTask == nil)
+        #expect(ipRepository.tunnelTestCount == 0)
+    }
+
+    @Test("Backgrounding while waiting for the VPN state cancels the cold launch test")
+    func backgroundWhileWaitingForStateCancelsTest() async throws {
+        vpnStateRepository.vpnInfo.send(nil)
+        vpnStateRepository.mockStatus = .disconnected
+
+        sut.appEnteredForeground()
+        let task = try #require(sut.testTask)
+        sut.appEnteredBackground()
+        vpnStateRepository.mockStatus = .connected
+        vpnStateRepository.vpnInfo.send(Self.info(status: .connected))
+        _ = await task.result
+
+        #expect(sut.testTask == nil)
+        #expect(ipRepository.tunnelTestCount == 0)
+    }
+
+    // MARK: - Private
+
+    private static func info(status: NEVPNStatus) -> VPNConnectionInfo {
+        VPNConnectionInfo(
+            selectedProtocol: VPNProtocolType.wireGuard.identifier,
+            selectedPort: "443",
+            status: status,
+            server: nil,
+            killSwitch: false,
+            onDemand: false
+        )
     }
 }
 

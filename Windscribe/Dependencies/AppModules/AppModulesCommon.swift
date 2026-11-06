@@ -45,10 +45,12 @@ class Network: Assembly {
     func assemble(container: Swinject.Container) {
         container.injectCore(process: .app)
         container.register(APIUtilService.self) { r in
-            APIUtilServiceImpl(
+            let vpnStateRepository = r.resolve(VPNStateRepository.self)!
+            return APIUtilServiceImpl(
                 serverAPI: r.resolve(WSNetServerAPIType.self)!,
                 bridgeAPI: r.resolve(WSNetBridgeAPIType.self)!,
-                promptPresenter: r.resolve(AlertManager.self)!
+                promptPresenter: r.resolve(AlertManager.self)!,
+                isTunnelConnected: { vpnStateRepository.isConnected() }
             )
         }.inObjectScope(.userScope)
         container.register(ConnectivityManager.self) { r in
