@@ -48,6 +48,8 @@ class WireguardConfigRepositoryImpl: WireguardConfigRepository {
     func getCredentials(request: WireguardConfigRequest) async throws {
         try await wgInit(request: request)
         try await generateLocalIP(attemptId: request.attemptId)
+        // The registration above is account-wide and kept, but a cancelled attempt doesn't write the config file.
+        try Task.checkCancellation()
         try await retrieveTemplateWgConfig(attemptId: request.attemptId)
     }
 

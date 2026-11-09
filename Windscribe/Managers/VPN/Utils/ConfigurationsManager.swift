@@ -419,12 +419,13 @@ class ConfigurationsManager {
 
     // MARK: - Failed Node Tracking
 
-    /// Adds the failed node hostname to the exclusion list for current location session
-    func updateFailedNode() {
-        if let hostname = preferences.getLastNodeIP() {
-            failedServerHostnames.insert(hostname)
-            logger.logI("ConfigurationsManager", "Added failed node: \(hostname), total failed: \(failedServerHostnames.count)")
-        }
+    /// Adds the failed node hostname to the exclusion list for current location session.
+    /// A custom config has no node of ours; the last node belongs to an earlier location and is left alone.
+    func updateFailedNode(locationID: String) {
+        guard locationsManager.getConnectionTargetType(id: locationID) != .custom,
+              let hostname = preferences.getLastNodeIP() else { return }
+        failedServerHostnames.insert(hostname)
+        logger.logI("ConfigurationsManager", "Added failed node: \(hostname), total failed: \(failedServerHostnames.count)")
     }
 
     /// Clears all failed servers and resets protocol tracking (called on success, location change, or protocol change)

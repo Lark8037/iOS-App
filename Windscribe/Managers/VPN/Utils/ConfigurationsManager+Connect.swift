@@ -220,6 +220,8 @@ extension ConfigurationsManager {
                         progressPublisher.send(.update("Attempting to connect... elapsed time: \(parsedTime) seconds"))
                     }
                 }
+            } catch where Task.isCancelled {
+                return
             } catch let error {
                 self.logger.logE("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.end result=failure error_type=\(String(describing: type(of: error)))")
                 self.logger.logE("VPNConfiguration", "Failed connection with error: \(error).")
@@ -276,25 +278,31 @@ extension ConfigurationsManager {
                                         proto: String,
                                         port: String,
                                         vpnSettings: VPNUserSettings) async throws -> VPNConfiguration {
-        let config: VPNConfiguration? = try await withCheckedThrowingContinuation { continuation in
-            let state = ConfigBuildTimeoutState(continuation: continuation)
-            let buildTask = Task { [weak self] in
-                guard let self = self else { return }
-                do {
-                    let config = try await self.buildConfig(location: locationID,
-                                                            proto: proto,
-                                                            port: port,
-                                                            userSettings: vpnSettings)
-                    state.resume(.success(config))
-                } catch {
-                    state.resume(.failure(error))
+        let state = ConfigBuildTimeoutState()
+        // The build runs in its own task, so cancelling the connect has to stop it here.
+        let config: VPNConfiguration? = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                state.setContinuation(continuation)
+                let buildTask = Task { [weak self] in
+                    guard let self = self else { return }
+                    do {
+                        let config = try await self.buildConfig(location: locationID,
+                                                                proto: proto,
+                                                                port: port,
+                                                                userSettings: vpnSettings)
+                        state.resume(.success(config))
+                    } catch {
+                        state.resume(.failure(error))
+                    }
+                }
+                state.setTask(buildTask)
+
+                DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+                    state.resume(.failure(VPNConfigurationErrors.connectionTimeout))
                 }
             }
-            state.setTask(buildTask)
-
-            DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
-                state.resume(.failure(VPNConfigurationErrors.connectionTimeout))
-            }
+        } onCancel: {
+            state.resume(.failure(CancellationError()))
         }
         guard let config else { throw VPNConfigurationErrors.connectionTimeout }
         return config
@@ -637,20 +645,29 @@ private actor ConnectionValidationTask {
     }
 }
 
+// The first result wins (the build, the timeout or a cancelled connect) and stops the build task.
+// A cancellation can arrive before the continuation exists; it is then resumed as soon as it is set.
 private final class ConfigBuildTimeoutState: @unchecked Sendable {
-    private let continuation: CheckedContinuation<VPNConfiguration?, Error>
     private let lock = NSLock()
-    private var didResume = false
+    private var result: Result<VPNConfiguration?, Error>?
 
+    private var continuation: CheckedContinuation<VPNConfiguration?, Error>?
     private var task: Task<Void, Never>?
 
-    init(continuation: CheckedContinuation<VPNConfiguration?, Error>) {
-        self.continuation = continuation
+    func setContinuation(_ continuation: CheckedContinuation<VPNConfiguration?, Error>) {
+        lock.lock()
+        guard let result else {
+            self.continuation = continuation
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        continuation.resume(with: result)
     }
 
     func setTask(_ task: Task<Void, Never>) {
         lock.lock()
-        guard !didResume else {
+        guard result == nil else {
             lock.unlock()
             task.cancel()
             return
@@ -661,22 +678,18 @@ private final class ConfigBuildTimeoutState: @unchecked Sendable {
 
     func resume(_ result: Result<VPNConfiguration?, Error>) {
         lock.lock()
-        guard !didResume else {
+        guard self.result == nil else {
             lock.unlock()
             return
         }
-        didResume = true
+        self.result = result
+        let continuation = continuation
         let task = task
+        self.continuation = nil
         self.task = nil
         lock.unlock()
 
         task?.cancel()
-
-        switch result {
-        case .success(let config):
-            continuation.resume(returning: config)
-        case .failure(let error):
-            continuation.resume(throwing: error)
-        }
+        continuation?.resume(with: result)
     }
 }

@@ -147,7 +147,7 @@ extension VPNManagerImpl {
                         case .accountSessionInvalid:
                             break
                         case .timedOut:
-                            self.configManager.updateFailedNode()
+                            self.configManager.updateFailedNode(locationID: id)
                             if connectionType == .user, self.locationsManager.getConnectionTargetType(id: id) != .custom {
                                 return self.configManager.connectAsync(
                                     locationID: id,
@@ -170,7 +170,7 @@ extension VPNManagerImpl {
                         // Retry once after refreshing account and location data.
                     case .connectionTimeout, .connectivityTestFailed:
                         // Only node-scoped connectivity failures should exclude the current node.
-                        self.configManager.updateFailedNode()
+                        self.configManager.updateFailedNode(locationID: id)
                         if connectionType == .user, self.locationsManager.getConnectionTargetType(id: id) != .custom {
                             self.logger.logI("VPNConfiguration", "Fail to connect with current node. Trying with next node.")
                             return self.configManager.connectAsync(locationID: id, proto: proto, port: port, vpnSettings: self.connectionSettings(for: .user, attemptId: attemptId))

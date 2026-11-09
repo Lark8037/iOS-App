@@ -14,6 +14,8 @@ import WireGuardKit
 extension ConfigurationsManager {
     /// Builds the appropriate VPN configuration based on location, location type, protocol, and port.
     func buildConfig(location: String, proto: String, port: String, userSettings: VPNUserSettings) async throws -> VPNConfiguration {
+        // A cancelled connect must not change the node, failed servers or credentials the live attempt uses.
+        try Task.checkCancellation()
         // Detect protocol change and clear failed servers to give new protocol a fresh start
         // This allows protocol failover to try the same servers that failed with previous protocols
         if currentConnectionProtocol != proto {

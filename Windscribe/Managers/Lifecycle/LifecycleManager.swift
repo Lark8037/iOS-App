@@ -296,8 +296,9 @@ class LifecycleManager: LifecycleManagerType {
                 self.logger.logE("LifecycleManager", "Connected to VPN but no internet. \(error)")
                 // Skip the node that just failed, so the reconnect picks another one in the same location.
                 // A hydra-fronted location fails at its entry, not the node, and must never fall back to another location.
-                if configManager.hydraFronting(locationID: locationsManager.getLastConnectionTarget()) == nil {
-                    configManager.updateFailedNode()
+                let locationID = locationsManager.getLastConnectionTarget()
+                if configManager.hydraFronting(locationID: locationID) == nil {
+                    configManager.updateFailedNode(locationID: locationID)
                 }
                 try await self.validateLocation()
             }
