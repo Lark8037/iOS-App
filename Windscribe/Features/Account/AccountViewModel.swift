@@ -275,7 +275,7 @@ final class AccountViewModel {
     private func update(from session: SessionModel) {
         sections = [
             .init(type: .info, items: infoRows(from: session)),
-            .init(type: .plan, items: planRows(from: session)),
+            .init(type: .plan, items: AccountRowModel.planRows(from: session)),
             .init(type: .other, items: otherRows())
         ]
         accountEmailStatus = calculateEmailStatus(from: session)
@@ -324,61 +324,12 @@ final class AccountViewModel {
         return infoRows
     }
 
-    private func planRows(from session: SessionModel) -> [AccountRowModel] {
-        var planRows: [AccountRowModel] = []
-
-        if session.isUserPro {
-            planRows.append(.init(
-                type: .textImageRow(
-                    title: TextsAsset.Account.plan,
-                    imageName: ImagesAsset.proUserIcon
-                ),
-                action: nil
-            ))
-        } else {
-            planRows.append(.init(
-                type: .textRow(
-                    title: TextsAsset.Account.plan,
-                    value: getUserTypeDisplayText(from: session)
-                ),
-                action: nil
-            ))
-        }
-
-        planRows.append(.init(
-            type: .textRow(
-                title: session.isPremium ? TextsAsset.Account.expiryDate : TextsAsset.Account.resetDate,
-                value: session.isPremium ? session.premiumExpiryDate : session.getNextReset()
-            ),
-            action: nil
-        ))
-
-        if !session.isUserPro {
-            planRows.append(.init(
-                type: .textRow(
-                    title: TextsAsset.Account.dataLeft,
-                    value: "\(session.getDataLeft())/\(session.getDataMax())"
-                ),
-                action: nil
-            ))
-        }
-
-        return planRows
-    }
-
     private func otherRows() -> [AccountRowModel] {
         [
             .init(type: .navigation(title: TextsAsset.Account.lazyLogin,
                                     subtitle: TextsAsset.Account.lazyLoginDescription),
                   action: .openLazyLogin)
         ]
-    }
-
-    private func getUserTypeDisplayText(from session: SessionModel) -> String {
-        if session.isUserPro {
-            return session.isUserUnlimited ? TextsAsset.unlimited : TextsAsset.pro
-        }
-        return session.isUserCustom ? TextsAsset.General.custom : TextsAsset.Account.freeAccountDescription
     }
 
     private func calculateEmailStatus(from session: SessionModel) -> AccountEmailStatusType {

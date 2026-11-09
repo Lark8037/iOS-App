@@ -933,6 +933,7 @@
 		C0DE10940000000000000002 /* AntiCensorshipScreenViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10940000000000000001 /* AntiCensorshipScreenViewModelTests.swift */; };
 		DDE032B150D201BBA9D4D9BA /* ConnectionScreenHydraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D43419135E255160E4903D4 /* ConnectionScreenHydraTests.swift */; };
 		C0DE11840000000000000002 /* PreferencesLogoutStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11840000000000000001 /* PreferencesLogoutStateTests.swift */; };
+		C0DE12390000000000000002 /* AccountPlanRowsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE12390000000000000001 /* AccountPlanRowsTests.swift */; };
 		C0DE5CR1BE2F4A01AABB1234 /* MockSessionKeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5CR1BE2F4A00AABB1234 /* MockSessionKeychainStore.swift */; };
 		C5007D532CAF9E740035AE21 /* PreferencePrivacyView.xib in Resources */ = {isa = PBXBuildFile; fileRef = C5007D522CAF9E740035AE21 /* PreferencePrivacyView.xib */; };
 		C5007D552CAF9EB10035AE21 /* PreferencePrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5007D542CAF9EB10035AE21 /* PreferencePrivacyView.swift */; };
@@ -2399,6 +2400,7 @@
 		C0DE10940000000000000001 /* AntiCensorshipScreenViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntiCensorshipScreenViewModelTests.swift; sourceTree = "<group>"; };
 		8D43419135E255160E4903D4 /* ConnectionScreenHydraTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionScreenHydraTests.swift; sourceTree = "<group>"; };
 		C0DE11840000000000000001 /* PreferencesLogoutStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesLogoutStateTests.swift; sourceTree = "<group>"; };
+		C0DE12390000000000000001 /* AccountPlanRowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPlanRowsTests.swift; sourceTree = "<group>"; };
 		C0DE5CR1BE2F4A00AABB1234 /* MockSessionKeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockSessionKeychainStore.swift; sourceTree = "<group>"; };
 		C5007D522CAF9E740035AE21 /* PreferencePrivacyView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = PreferencePrivacyView.xib; sourceTree = "<group>"; };
 		C5007D542CAF9EB10035AE21 /* PreferencePrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencePrivacyView.swift; sourceTree = "<group>"; };
@@ -4449,6 +4451,7 @@
 				C0DE10940000000000000001 /* AntiCensorshipScreenViewModelTests.swift */,
 				8D43419135E255160E4903D4 /* ConnectionScreenHydraTests.swift */,
 				C0DE11840000000000000001 /* PreferencesLogoutStateTests.swift */,
+				C0DE12390000000000000001 /* AccountPlanRowsTests.swift */,
 				1E55B7212FBE149C0007BE80 /* GeneralTests.swift */,
 				92C985A32FA3A79E00326D64 /* AboutTests.swift */,
 				92EFE9C32FACEA3B00B381CB /* AdapterStreamEquivalenceTests.swift */,
@@ -8893,6 +8896,7 @@
 				C0DE10940000000000000002 /* AntiCensorshipScreenViewModelTests.swift in Sources */,
 				DDE032B150D201BBA9D4D9BA /* ConnectionScreenHydraTests.swift in Sources */,
 				C0DE11840000000000000002 /* PreferencesLogoutStateTests.swift in Sources */,
+				C0DE12390000000000000002 /* AccountPlanRowsTests.swift in Sources */,
 				1E55B7222FBE14A40007BE80 /* GeneralTests.swift in Sources */,
 				1E0492BC2F4750BC0016B11F /* MockEmergencyRepository.swift in Sources */,
 				F42D7FBA2F3513E700F71B20 /* IPRepositoryTests.swift in Sources */,

@@ -94,6 +94,58 @@ struct AccountRowModel: Identifiable, Equatable {
     }
 }
 
+extension AccountRowModel {
+    /// The Plan section rows. Only Pro (`isPremium`) gets the Pro badge; other plans, including Unlimited (`-9`), show their name.
+    static func planRows(from session: SessionModel) -> [AccountRowModel] {
+        var planRows: [AccountRowModel] = []
+
+        if session.isPremium {
+            planRows.append(.init(
+                type: .textImageRow(
+                    title: TextsAsset.Account.plan,
+                    imageName: ImagesAsset.proUserIcon
+                ),
+                action: nil
+            ))
+        } else {
+            planRows.append(.init(
+                type: .textRow(
+                    title: TextsAsset.Account.plan,
+                    value: planName(from: session)
+                ),
+                action: nil
+            ))
+        }
+
+        planRows.append(.init(
+            type: .textRow(
+                title: session.isPremium ? TextsAsset.Account.expiryDate : TextsAsset.Account.resetDate,
+                value: session.isPremium ? session.premiumExpiryDate : session.getNextReset()
+            ),
+            action: nil
+        ))
+
+        if !session.isUserPro {
+            planRows.append(.init(
+                type: .textRow(
+                    title: TextsAsset.Account.dataLeft,
+                    value: "\(session.getDataLeft())/\(session.getDataMax())"
+                ),
+                action: nil
+            ))
+        }
+
+        return planRows
+    }
+
+    private static func planName(from session: SessionModel) -> String {
+        if session.isUserPro {
+            return session.isUserUnlimited ? TextsAsset.unlimited : TextsAsset.pro
+        }
+        return session.isUserCustom ? TextsAsset.General.custom : TextsAsset.Account.freeAccountDescription
+    }
+}
+
 struct AccountSectionModel: Identifiable, Equatable {
     let id = UUID()
     let type: AccountSectionType
