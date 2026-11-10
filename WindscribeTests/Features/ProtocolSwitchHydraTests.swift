@@ -22,7 +22,7 @@ struct ProtocolSwitchHydraTests {
         #expect(fixture.sut.hydraAlert?.message == String(format: TextsAsset.Connection.hydraNeedsWireGuardMessage, "Miami Florida Man"))
         #expect(fixture.protocolManager.onUserSelectProtocolCallCount == 0)
         #expect(!fixture.sut.shouldDismiss)
-        #expect(fixture.checker.askedFor == [proto.identifier])
+        #expect(fixture.checker.refusalRequests == [proto.identifier])
     }
 
     @Test("An allowed pick connects as before, as a failover request")
@@ -40,11 +40,11 @@ struct ProtocolSwitchHydraTests {
 
     private struct Fixture {
         let protocolManager = MockProtocolManagerType()
-        let checker: StubHydraProtocolChecking
+        let checker = MockHydraProtocolChecking()
         let sut: ProtocolSwitchViewModelImpl
 
         init(refusal: VPNConfigurationErrors?) {
-            checker = StubHydraProtocolChecking(refusal: refusal)
+            checker.refusal = refusal
             sut = ProtocolSwitchViewModelImpl(
                 lookAndFeelRepository: MockLookAndFeelRepository(),
                 protocolManager: protocolManager,
@@ -65,19 +65,5 @@ struct ProtocolSwitchHydraTests {
         static func item(_ protocolName: String) -> ProtocolDisplayItem {
             ProtocolDisplayItem(protocolName: protocolName, portName: "500", description: "", viewType: .normal)
         }
-    }
-}
-
-private final class StubHydraProtocolChecking: HydraProtocolChecking {
-    private let refusal: VPNConfigurationErrors?
-    private(set) var askedFor: [String] = []
-
-    init(refusal: VPNConfigurationErrors?) {
-        self.refusal = refusal
-    }
-
-    func hydraRefusal(forProtocol proto: String) -> VPNConfigurationErrors? {
-        askedFor.append(proto)
-        return refusal
     }
 }

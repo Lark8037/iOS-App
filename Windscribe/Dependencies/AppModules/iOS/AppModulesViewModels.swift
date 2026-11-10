@@ -393,7 +393,8 @@ class ViewModels: Assembly {
                                 privacyStateManager: r.resolve(PrivacyStateManaging.self)!,
                                 sessionManager: r.resolve(SessionManager.self)!,
                                 userSessionRepository: r.resolve(UserSessionRepository.self)!,
-                                locationListRepository: r.resolve(LocationListRepository.self)!)
+                                locationListRepository: r.resolve(LocationListRepository.self)!,
+                                hydraProtocolChecking: r.resolve(ConfigurationsManager.self)!)
         }.inObjectScope(.transient)
         container.register(ListSelectionViewModelType.self) { r in
             ListSelectionViewModel(
