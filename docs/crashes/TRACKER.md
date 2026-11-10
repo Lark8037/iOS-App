@@ -30,8 +30,8 @@ FileHandle seek/write/close raising Objective-C exceptions on the logger's appen
 | `BenjicgTYFG2PBYrFOcqJX` | WireGuardTunnel | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:304) | fixed | 3.15.1 (5420) | !1562 (code removed); !1616 not shipped |
 | `Ccb_V6YX1MQPWgendwVXfd` | PacketTunnel | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:307) | fixed | 3.15.1 (5420) | !1562 (code removed); !1616 not shipped |
 | `DaKSp1JtCefmSCk9CMPCdV` | HomeWidget | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:304), `-[NSConcreteFileHandle writeData:]` exception | fixed | 3.15.1 (5420) | Same exception in the widget process; triaged 2026-W43 |
-| `CkRmKmHIy-sCxUQPW_Unht` | App | `FileLogSegmentWriter.append(_:to:)` (FileLogSegmentStore.swift:149), `writeData:` exception | fix-merged | | New in 3.15.1 (5420); fixed on `main` by !1616, not yet shipped; Triaged 2026-W44 |
-| `B-E09zkeLgm5qBPcV8DIFb` | WireGuardTunnel | Same in the tunnel's logger | fix-merged | | New in 3.15.1 (5420); !1616 not yet shipped; Triaged 2026-W44 |
+| `CkRmKmHIy-sCxUQPW_Unht` | App | `FileLogSegmentWriter.append(_:to:)` (FileLogSegmentStore.swift:149), `writeData:` exception | fix-merged | | New in 3.15.1 (5420); fixed on `main` by !1616, not yet shipped; Triaged 2026-W44. W46: 12 on 3.15.2; !1616 is not in 3.15.2 or 3.15.3, first ships in 3.16.1 |
+| `B-E09zkeLgm5qBPcV8DIFb` | WireGuardTunnel | Same in the tunnel's logger | fix-merged | | New in 3.15.1 (5420); !1616 not yet shipped; Triaged 2026-W44. W46: !1616 first ships in 3.16.1 |
 
 ### B. Realm migration invalid property
 
@@ -39,7 +39,7 @@ FileHandle seek/write/close raising Objective-C exceptions on the logger's appen
 
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `CeTBM4rZiETYHs4CfwSHlI` | App | `+[RLMRealm realmWithConfiguration:confinedTo:error:]` migration block (RLMRealm.mm:474) | fix-merged | | !1617; not in 3.15.1 (5420) |
+| `CeTBM4rZiETYHs4CfwSHlI` | App | `+[RLMRealm realmWithConfiguration:confinedTo:error:]` migration block (RLMRealm.mm:474) | fix-merged | | !1617; not in 3.15.1 (5420), 3.15.2 or 3.15.3; first ships in 3.16.1 (W46) |
 
 ### C. PacketTunnel run-loop SIGABRT
 
@@ -55,6 +55,7 @@ Main thread idle in `mach_msg2_trap` under PlugInKit/NSExtensionMain with no app
 | `CxLlZM2oN7_M2hDuAyHPar` | PacketTunnel | PlugInKit (unsymbolicated) + 106088 | investigating | | As above |
 | `Dfb1cTtM3rQpMrNJp75kF9` | PacketTunnel | PlugInKit (no symbols) | investigating | | As above |
 | `CGaclKJCT59jlOT0aiK_rI` | PacketTunnel | PlugInKit (unsymbolicated) + 103708 | investigating | | As above |
+| `BzfdnMEusU8sVirO-A3a1o` | PacketTunnel | PlugInKit `~basic_string()` (string:1095) | investigating | | Main thread idle in the run loop, SIGABRT. The local symbolication pins WSNet and nlohmann symbols on `libsystem_kernel`/CoreFoundation addresses, so the named frames are wrong; 3.15.2, iOS 27.2; triaged 2026-W46 |
 | `DDSpPVmbXbq4q5Ra7BwVwu` | PacketTunnel | PlugInKit (unsymbolicated) + 101528 | investigating | | As above |
 | `HvmPjSeAl-DwM_EUd3lUH` | PacketTunnel | PlugInKit (unsymbolicated) + 103980 | investigating | | As above |
 | `DVrOK28urfVJTD_sXnjUA3` | PacketTunnel | PlugInKit (unsymbolicated) + 98392 | investigating | | As above |
@@ -157,6 +158,11 @@ Uncaught exceptions with no frame of ours on the crashing thread, and unsymbolic
 | `tanDShNvpdyl28yv6yxX4` | App | UIKit exception on the main run loop, unsymbolicated | open | | iOS 16.6; triaged 2026-W43 |
 | `BDki_zdrZhfWTL6FHZgebp` | App | Uncaught exception in a libdispatch block (thread 5) | open | | Main thread was presenting the main view (`WindowSetupServiceImpl.presentMainView`); Triaged 2026-W44 |
 | `py2LwETjjHQxONVjN945M` | App | Uncaught exception in `_dispatch_client_callout` (thread 9) | open | | Triaged 2026-W44 |
+| `Bf5ExM0oHGC2fzk7lljaSg` | App | libswift_Concurrency (unsymbolicated) + 201792 | open | | SIGSEGV on a concurrency worker thread, no other frames; 3.15.2 on iOS 15.2.1; triaged 2026-W46 |
+| `CziT70w9tUwqeX8rO--j1x` | App | libswift_Concurrency (unsymbolicated) + 198872 | open | | As above, iOS 15.0; triaged 2026-W46 |
+| `DRC2bHzITf-G-wLYsDMRLb` | App | `objc_msgSend` in `__UIViewNoteTraitsDidChangeRecursively` | open | | Main thread, a released view in the window hierarchy while iOS takes the app-switcher snapshot; no frame of ours; iOS 15.8.8; triaged 2026-W46 |
+| `aqf_jmcjHfj0alp4dQbxG` | App | `-[UIResponder doesNotRecognizeSelector:]` from `-[UIScrollView _notifyDidScroll]` | open | | A table view's scroll delegate answers with the wrong object during a scroll animation (likely a released delegate); the log doesn't name the selector or table; iOS 16.7; triaged 2026-W46 |
+| `kcSM-SnBBc57k6syIzoR5` | App | SIGILL in `nanov2_allocate_from_block` ← `Publishers.ReceiveOn.Inner.receive` | open | | Heap corruption: malloc faults while Combine schedules a `CurrentValueSubject` value, so the frame is the victim, not the cause; iOS 15.8.8; triaged 2026-W46 |
 | `DmsTL4josQQGsQZMuQG5BA` | WireGuardTunnel | Uncaught exception in a libdispatch block (thread 2) | open | | Triaged 2026-W44 |
 | `CbuuI9h7lLlFzQIUKSPzm` | App | SIGSEGV inside Swift Concurrency, unsymbolicated | open | | 3.15.1 on iOS 15.1; Triaged 2026-W44 |
 | `DFILnfdbz9zhgfgYMKX09X` | App | Heap corruption detected while Observation tracks an access (`_xzm_corruption_detected`) | open | | The corruption happened earlier, elsewhere; Triaged 2026-W44 |
@@ -169,6 +175,22 @@ SnapKit's `equalToSuperview()` asserts when `PlanUpgradeViewController.layoutSub
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
 | `C6h9F7Dq8hJZAH2AzFBkB` | App | `ConstraintMakerRelatable.equalToSuperview` assertion ← `PlanUpgradeViewController.layoutSubsriptionDeepNoteView()` | open | | Triaged 2026-W44 |
+
+### N. Anti-censorship params replaced concurrently
+
+`AntiCensorshipRepositoryImpl.refreshParams()` (AntiCensorshipRepository.swift:178) assigns `unlockParams` from an unstructured `Task` with no synchronisation, and `refreshParams()` can also be called directly, past the `isRefreshing` guard in `tryRefresh()`. Two refreshes, or a refresh and a reader, overlap, and the old `[UnblockWgParams]` is released twice (`destroy for UnblockWgParams` ← `_swift_release_dealloc`). The `Statement.execute(arguments:)` name on the signature is a mis-symbolicated frame. Unchanged on `main`.
+
+| Signature | Process | Crash point | Status | Fixed in | MR / notes |
+| --- | --- | --- | --- | --- | --- |
+| `CBu61543tt08c9rvRAG0Ik` | App | `_swift_release_dealloc` ← `destroy for UnblockWgParams` ← `closure #1 in AntiCensorshipRepositoryImpl.refreshParams()` | open | | 3.15.2 on iOS 26.6; triaged 2026-W46 |
+
+### O. IKEv2 credentials read while being replaced
+
+`ConfigurationsManager.buildIKEv2Config(location:)` (ConfigurationsManager+config.swift:174) reads `credentialsRepository.ikev2Crendentials` and base64-decodes the username off the `CredentialsRepositoryImpl` actor (the `@preconcurrency` conformance lets the synchronous getter run on any thread). A credentials refresh replaces the value on the actor at the same time, and the string being bridged is freed (`swift_unknownObjectRetain` trap in `Data(base64Encoded:)`). #1235 (`b69e52ff8`, in `release-branch-3.16.1`) moves the writes onto the actor but not this read, so it isn't expected to fix this.
+
+| Signature | Process | Crash point | Status | Fixed in | MR / notes |
+| --- | --- | --- | --- | --- | --- |
+| `f9eWgT2PzTpqDF1gIWBYH` | App | `String.base64Decoded()` (String+Extension.swift:25) ← `buildIKEv2Config` | open | | 3.15.2 on iOS 18.7.8; triaged 2026-W46 |
 
 ### X. External / out of scope
 
@@ -195,3 +217,11 @@ UIKit work runs on a background thread, and Core Animation then commits that tra
 | `DF3Jm2JaGsfRyv7x4bDP3B` | App | `_AssertAutoLayoutOnAllowedThreadsOnly` + 316 from a background CA transaction | open | | Triaged 2026-W43 |
 | `OcNWCpYcRdC7jP3F4NpwH` | App | `_AssertAutoLayoutOnAllowedThreadsOnly` + 312 | open | | Triaged 2026-W43 |
 | `CjdG5GjSmOupNAIGZjy6At` | App | CoreAutoLayout (unsymbolicated) + 45912 | open | | Triaged 2026-W43 |
+
+### P. tvOS side menu forces a layout during a focus update
+
+`ServerListViewController.didUpdateFocus(in:with:)` calls `changeSideMenuVisibility(isExpanded:)`, which runs `view.layoutIfNeeded()` inside `UIView.animate`. That layout makes the location collection view reuse the cell that is losing focus while the focus update is still being delivered, and `UIFocusSystem` asserts (`_focusEnvironmentWillDisappear:remainingInHierarchy:`). Main thread, so not family L. Still the same code on `main` (ServerListViewController.swift:379).
+
+| Signature | Process | Crash point | Status | Fixed in | MR / notes |
+| --- | --- | --- | --- | --- | --- |
+| `CIp5FozLEGhxl4w6YqAi4G` | App | `closure #1 in UIView._layoutSubviewsWithObservationTracking()` ← `ServerListViewController.changeSideMenuVisibility` | open | | 1.0.6 (5929) on tvOS 26.6.1, 9 logs; triaged 2026-W46 |

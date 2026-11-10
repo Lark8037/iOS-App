@@ -341,7 +341,7 @@ APP_BUILD = FILTER_PREFIX + "AppBuild"
 # selected and on the Xcode session. Only the iOS app has the Destinations
 # (Platform) filter, so that filter is what confirms which app is selected.
 PLATFORM_FILTER = FILTER_PREFIX + "Platform"
-PRODUCT_NAME = "VPN Windscribe: Fast & Secure"
+PRODUCT_NAME = "Private VPN Proxy – Windscribe"
 PRODUCT_SUFFIX = {"ios": "(iOS App)", "tvos": "(tvOS App)"}
 SELECT_TIMEOUT = 10
 # Organizer fetches a signature at most once per Xcode session, so a row that
