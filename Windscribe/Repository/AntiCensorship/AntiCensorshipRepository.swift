@@ -170,7 +170,8 @@ class AntiCensorshipRepositoryImpl: AntiCensorshipRepository {
     }
 
     func refreshParams() {
-        Task { [weak self] in
+        // Launch and a session update can overlap; their writes stay on the main actor, where the params are read.
+        Task { @MainActor [weak self] in
             guard let self = self else { return }
             do {
                 isRefreshing = true

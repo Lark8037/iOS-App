@@ -148,4 +148,59 @@ struct AntiCensorshipRepositoryTests {
         #expect(secondLaunch.selectedWgParamSubject.value?.id == "G")
         #expect(preferences.mockAntiCensorshipManuallyConfigured == false)
     }
+
+    @Test("Overlapping refreshes write the params on the main thread", .timeLimit(.minutes(1)))
+    func overlappingRefreshesWriteOnMainThread() async {
+        let (preferences, _) = makeStores()
+        let localDatabase = MainThreadRecordingLocalDatabase()
+        let repository = makeRepository(preferences: preferences, localDatabase: localDatabase)
+
+        repository.refreshParams()
+        repository.refreshParams()
+        while localDatabase.saveThreads.count < 2 {
+            await Task.yield()
+        }
+
+        #expect(localDatabase.saveThreads == [true, true])
+    }
+
+    // On the main actor, like the refresh, so `tryRefresh()` runs after the failed refresh has reset its flag.
+    @MainActor
+    @Test("A failed refresh allows the next one", .timeLimit(.minutes(1)))
+    func failedRefreshAllowsNextRefresh() async {
+        let (preferences, localDatabase) = makeStores()
+        let apiManager = MockAPIManager()
+        apiManager.shouldThrowError = true
+        let logger = MockLogger()
+        let repository = AntiCensorshipRepositoryImpl(apiManager: apiManager, logger: logger,
+                                                      localDatabase: localDatabase, preferences: preferences)
+
+        repository.refreshParams()
+        while !logger.errorMessages.contains(where: { $0.contains("Failed Refreshing wg unblock params") }) {
+            await Task.yield()
+        }
+        apiManager.wgUnlockParamsCalled = false
+        apiManager.shouldThrowError = false
+        repository.tryRefresh()
+        while !apiManager.wgUnlockParamsCalled {
+            await Task.yield()
+        }
+
+        #expect(apiManager.wgUnlockParamsCalled)
+    }
+}
+
+// Records whether each params save ran on the main thread, where the params are read. The lock keeps
+// the record intact when saves arrive from several threads, so an off-main save fails the test cleanly.
+private final class MainThreadRecordingLocalDatabase: MockLocalDatabase {
+    private let lock = NSLock()
+    private var threads: [Bool] = []
+
+    var saveThreads: [Bool] {
+        lock.withLock { threads }
+    }
+
+    override func saveUnblockWgParams(params: [UnblockWgParams]) {
+        lock.withLock { threads.append(Thread.isMainThread) }
+    }
 }
