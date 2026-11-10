@@ -293,7 +293,8 @@ class ViewModels: Assembly {
                 vpnManager: r.resolve(VPNManager.self)!,
                 wifiNetworkRepository: r.resolve(WifiNetworkRepository.self)!,
                 logger: r.resolve(FileLogger.self)!,
-                wifiManager: r.resolve(WifiManager.self)!
+                wifiManager: r.resolve(WifiManager.self)!,
+                hydraProtocolChecking: r.resolve(ConfigurationsManager.self)!
             )
         }.inObjectScope(.transient)
 
