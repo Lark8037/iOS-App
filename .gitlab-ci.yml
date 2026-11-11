@@ -4,6 +4,11 @@ include:
 
 variables:
   XCODE_VERSION: "26.6"
+  # fastlane's gym runs `xcodebuild -showBuildSettings` first, with a 3 s timeout doubled over 4 tries by
+  # default. Resolving the Swift packages on a busy runner takes longer, which failed Build jobs before they
+  # compiled anything (!1716, !1720, !1747, !1763). 20 s doubled over 3 tries gives up within about 2.5 minutes.
+  FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "20"
+  FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "3"
 
 default:
   # The runner tag must match XCODE_VERSION. Golden Gate runners (`xcode27`) cannot run Xcode 26.
