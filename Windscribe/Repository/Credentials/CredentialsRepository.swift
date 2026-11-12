@@ -9,8 +9,8 @@
 import Foundation
 
 protocol CredentialsRepository: Sendable {
-    var openVPNCrendentials: ServerCredentialsModel? { get }
-    var ikev2Crendentials: ServerCredentialsModel? { get }
+    var openVPNCrendentials: ServerCredentialsModel? { get async }
+    var ikev2Crendentials: ServerCredentialsModel? { get async }
 
     func getUpdatedOpenVPNCrendentials() async throws
     func getUpdatedIKEv2Crendentials() async throws

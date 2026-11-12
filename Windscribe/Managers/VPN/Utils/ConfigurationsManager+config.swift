@@ -45,7 +45,7 @@ extension ConfigurationsManager {
         if VPNProtocolType.openVPNIdentifiers.contains(proto) {
             return try await buildOpenVPNConfig(location: location, proto: proto, port: port, userSettings: userSettings)
         } else if proto == VPNProtocolType.iKEv2.identifier {
-            return try buildIKEv2Config(location: location)
+            return try await buildIKEv2Config(location: location)
         } else {
             return try await buildWgConfig(location: location, port: port, vpnSettings: userSettings)
         }
@@ -177,13 +177,13 @@ extension ConfigurationsManager {
     }
 
     /// Creates an IKEv2 VPN configuration for the specified location.
-    private func buildIKEv2Config(location: String) throws -> IKEv2VPNConfiguration {
+    private func buildIKEv2Config(location: String) async throws -> IKEv2VPNConfiguration {
         guard let connectionTargetType = locationsManager.getConnectionTargetType(id: location) else {
             throw VPNConfigurationErrors.invalidConnectionTargetType
         }
         switch connectionTargetType {
         case .server:
-            guard let credentials = credentialsRepository.ikev2Crendentials else {
+            guard let credentials = await credentialsRepository.ikev2Crendentials else {
                 throw VPNConfigurationErrors.credentialsNotFound(VPNProtocolType.iKEv2.identifier)
             }
             let username = credentials.username.base64Decoded()
@@ -231,7 +231,7 @@ extension ConfigurationsManager {
         }
         switch connectionTargetType {
         case .server:
-            guard let credentials = credentialsRepository.openVPNCrendentials else { throw VPNConfigurationErrors.credentialsNotFound(TextsAsset.openVPN) }
+            guard let credentials = await credentialsRepository.openVPNCrendentials else { throw VPNConfigurationErrors.credentialsNotFound(TextsAsset.openVPN) }
             let username = credentials.username.base64Decoded()
             let password = credentials.password.base64Decoded()
             keychainDb.save(username: username, password: password)
