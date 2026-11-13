@@ -45,9 +45,11 @@ FileHandle seek/write/close raising Objective-C exceptions on the logger's appen
 
 Main thread idle in `mach_msg2_trap` under PlugInKit/NSExtensionMain with no app-owned abort frame. Who requests the abort is still unknown; !1557 shipped in 3.14.x and did not remove it. No new fix in 3.15.1.
 
+**2026-11-13 (3.16.1 public testing):** two crashes, both `DCf2XM42vUcB-tzmFnSFKs`: 3.16.1 (6258) on iPhone15,3 and 3.16.1 (6347) on iPhone18,4, both iOS 27.3 beta (24C5037i). Same shape as before, so not new in 3.16.1 (3.15.2 had 173 of this signature in the same 14 days). The 6347 log is the first in this family to show who ends the process: thread 2 is in `exit` → `__cxa_finalize_ranges`, called from Go (`runtime.exit_trampoline` ← `crosscall2`), 1.1 s after the extension launched, while the main thread sits idle in the run loop. So Go code in PacketTunnel ends the process (a Go fatal error or an exit call), and the SIGABRT comes from C++ teardown during that exit. That ties this family to D, which has the same `exit_trampoline` thread. Which Go code exits is not confirmed; the likely candidate is the Stealth/WStunnel proxy (`Proxy.xcframework`). The 6258 log has no exiting thread, so it neither confirms nor rules this out.
+
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `DCf2XM42vUcB-tzmFnSFKs` | PacketTunnel | `-[PKService runUsingServiceListener:]` + 364 (PKService.m:219) | investigating | | |
+| `DCf2XM42vUcB-tzmFnSFKs` | PacketTunnel | `-[PKService runUsingServiceListener:]` + 364 (PKService.m:219) | investigating | | 3.16.1 (6258, 6347) on iOS 27.3 beta; 6347 shows a Go-initiated `exit` on another thread (see above); 2026-11-13 |
 | `CZBQ2IdFRxBF6SnHifToRn` | PacketTunnel | `-[PKService runUsingServiceListener:]` + 380 | investigating | | Same family as above until evidence splits them |
 | `B5cRO6Zq9MeIpFuYFB4VSQ` | PacketTunnel | `-[PKService run]` + 328 (PKService.m:197) | investigating | | Same main-thread idle SIGABRT, older iOS (16.x) entry point; triaged 2026-W43 |
 | `B-vlmiXaok1iy7eGxK6UKE` | PacketTunnel | PlugInKit (unsymbolicated) + 74928 | investigating | | Main thread idle in the run loop, SIGABRT, no app frame; triaged 2026-W43 |

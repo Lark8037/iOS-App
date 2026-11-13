@@ -4,6 +4,12 @@ Every week we pull the App Store and TestFlight crash data that Xcode Organizer 
 
 Team-facing overview: [Crash Triage](https://app.notion.com/p/3ff3486d7afd816c9a80e41cda61bb06) in Notion (Apps → Mobile → iOS).
 
+## Two kinds of crash work
+
+**Zero crash target** (label `zero crash target`). A goal Andre sets for the product: crashes that only show up in Organizer, worked on continuously. They usually can't be reproduced, so they get no QA status or QA label. Each one is a task under [#1142](https://gitlab.int.windscribe.com/ws/client/iosapp/-/work_items/1142), with its evidence in TRACKER.md.
+
+**Reported crashes** (label `Crash`). Found by a user or QA, with a description of what they were doing and usually logs. These come first: they get a normal issue, a test plan and a tested fix. Also find the matching Organizer signature and mark it `fixed` in TRACKER.md once the fix ships, so the weekly report can tell if it comes back.
+
 ## Weekly routine
 
 A scheduled agent runs this every Monday by following [WEEKLY.md](WEEKLY.md). The steps below are the same routine for a person doing it by hand.
