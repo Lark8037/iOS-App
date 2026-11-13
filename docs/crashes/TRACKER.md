@@ -178,19 +178,19 @@ SnapKit's `equalToSuperview()` asserts when `PlanUpgradeViewController.layoutSub
 
 ### N. Anti-censorship params replaced concurrently
 
-`AntiCensorshipRepositoryImpl.refreshParams()` (AntiCensorshipRepository.swift:178) assigns `unlockParams` from an unstructured `Task` with no synchronisation, and `refreshParams()` can also be called directly, past the `isRefreshing` guard in `tryRefresh()`. Two refreshes, or a refresh and a reader, overlap, and the old `[UnblockWgParams]` is released twice (`destroy for UnblockWgParams` ← `_swift_release_dealloc`). The `Statement.execute(arguments:)` name on the signature is a mis-symbolicated frame. Unchanged on `main`.
+`AntiCensorshipRepositoryImpl.refreshParams()` (AntiCensorshipRepository.swift:178) assigns `unlockParams` from an unstructured `Task` with no synchronisation, and `refreshParams()` can also be called directly, past the `isRefreshing` guard in `tryRefresh()`. Two refreshes, or a refresh and a reader, overlap, and the old `[UnblockWgParams]` is released twice (`destroy for UnblockWgParams` ← `_swift_release_dealloc`). The `Statement.execute(arguments:)` name on the signature is a mis-symbolicated frame. Fixed on `main` by !1755 (#1254): refreshes run on the main actor, so `unlockParams` is only replaced there.
 
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `CBu61543tt08c9rvRAG0Ik` | App | `_swift_release_dealloc` ← `destroy for UnblockWgParams` ← `closure #1 in AntiCensorshipRepositoryImpl.refreshParams()` | open | | 3.15.2 on iOS 26.6; triaged 2026-W46 |
+| `CBu61543tt08c9rvRAG0Ik` | App | `_swift_release_dealloc` ← `destroy for UnblockWgParams` ← `closure #1 in AntiCensorshipRepositoryImpl.refreshParams()` | fix-merged | | 3.15.2 on iOS 26.6; triaged 2026-W46. !1755 (`9cba0e336`), not in 3.16.1; first ships in 3.17.0 |
 
 ### O. IKEv2 credentials read while being replaced
 
-`ConfigurationsManager.buildIKEv2Config(location:)` (ConfigurationsManager+config.swift:174) reads `credentialsRepository.ikev2Crendentials` and base64-decodes the username off the `CredentialsRepositoryImpl` actor (the `@preconcurrency` conformance lets the synchronous getter run on any thread). A credentials refresh replaces the value on the actor at the same time, and the string being bridged is freed (`swift_unknownObjectRetain` trap in `Data(base64Encoded:)`). #1235 (`b69e52ff8`, in `release-branch-3.16.1`) moves the writes onto the actor but not this read, so it isn't expected to fix this.
+`ConfigurationsManager.buildIKEv2Config(location:)` (ConfigurationsManager+config.swift:174) reads `credentialsRepository.ikev2Crendentials` and base64-decodes the username off the `CredentialsRepositoryImpl` actor (the `@preconcurrency` conformance lets the synchronous getter run on any thread). A credentials refresh replaces the value on the actor at the same time, and the string being bridged is freed (`swift_unknownObjectRetain` trap in `Data(base64Encoded:)`). #1235 (`b69e52ff8`, in `release-branch-3.16.1`) moves the writes onto the actor but not this read, so it isn't expected to fix this. Fixed on `main` by !1772 (#1255): the IKEv2 and OpenVPN credential getters are `async`, so the reads run on the actor too.
 
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `f9eWgT2PzTpqDF1gIWBYH` | App | `String.base64Decoded()` (String+Extension.swift:25) ← `buildIKEv2Config` | open | | 3.15.2 on iOS 18.7.8; triaged 2026-W46 |
+| `f9eWgT2PzTpqDF1gIWBYH` | App | `String.base64Decoded()` (String+Extension.swift:25) ← `buildIKEv2Config` | fix-merged | | 3.15.2 on iOS 18.7.8; triaged 2026-W46. !1772 (`3447a8d95`), not in 3.16.1; first ships in 3.17.0 |
 
 ### X. External / out of scope
 
@@ -220,8 +220,8 @@ UIKit work runs on a background thread, and Core Animation then commits that tra
 
 ### P. tvOS side menu forces a layout during a focus update
 
-`ServerListViewController.didUpdateFocus(in:with:)` calls `changeSideMenuVisibility(isExpanded:)`, which runs `view.layoutIfNeeded()` inside `UIView.animate`. That layout makes the location collection view reuse the cell that is losing focus while the focus update is still being delivered, and `UIFocusSystem` asserts (`_focusEnvironmentWillDisappear:remainingInHierarchy:`). Main thread, so not family L. Still the same code on `main` (ServerListViewController.swift:379).
+`ServerListViewController.didUpdateFocus(in:with:)` calls `changeSideMenuVisibility(isExpanded:)`, which runs `view.layoutIfNeeded()` inside `UIView.animate`. That layout makes the location collection view reuse the cell that is losing focus while the focus update is still being delivered, and `UIFocusSystem` asserts (`_focusEnvironmentWillDisappear:remainingInHierarchy:`). Main thread, so not family L. Fixed on `main` by !1756 (#1256): the side menu animates with the focus update's coordinator instead of forcing a layout.
 
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `CIp5FozLEGhxl4w6YqAi4G` | App | `closure #1 in UIView._layoutSubviewsWithObservationTracking()` ← `ServerListViewController.changeSideMenuVisibility` | open | | 1.0.6 (5929) on tvOS 26.6.1, 9 logs; triaged 2026-W46 |
+| `CIp5FozLEGhxl4w6YqAi4G` | App | `closure #1 in UIView._layoutSubviewsWithObservationTracking()` ← `ServerListViewController.changeSideMenuVisibility` | fix-merged | | 1.0.6 (5929) on tvOS 26.6.1, 9 logs; triaged 2026-W46. !1756 (`3524d1bd7`); first ships in tvOS 1.0.8 |
