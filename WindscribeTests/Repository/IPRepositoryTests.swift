@@ -8,6 +8,7 @@
 
 import Foundation
 import Combine
+import NetworkExtension
 import Swinject
 @testable import Windscribe
 import XCTest
@@ -19,6 +20,7 @@ class IPRepositoryTests: XCTestCase {
     var mockAPIManager: MockAPIManager!
     var mockLocalDatabase: MockLocalDatabase!
     var mockPreferences: MockPreferences!
+    var mockVPNStateRepository: MockVPNStateRepository!
     var mockLogger: MockLogger!
     private var cancellables = Set<AnyCancellable>()
 
@@ -28,6 +30,7 @@ class IPRepositoryTests: XCTestCase {
         mockAPIManager = MockAPIManager()
         mockLocalDatabase = MockLocalDatabase()
         mockPreferences = MockPreferences()
+        mockVPNStateRepository = MockVPNStateRepository()
         mockLogger = MockLogger()
 
         // Register mocks
@@ -53,6 +56,7 @@ class IPRepositoryTests: XCTestCase {
                 apiManager: r.resolve(APIManager.self)!,
                 localDatabase: r.resolve(LocalDatabase.self)!,
                 preferences: r.resolve(Preferences.self)!,
+                vpnStateRepository: self.mockVPNStateRepository,
                 logger: r.resolve(FileLogger.self)!
             )
         }.inObjectScope(.container)
@@ -67,6 +71,7 @@ class IPRepositoryTests: XCTestCase {
         mockAPIManager = nil
         mockLocalDatabase = nil
         mockPreferences = nil
+        mockVPNStateRepository = nil
         mockLogger = nil
         super.tearDown()
     }
@@ -418,5 +423,107 @@ class IPRepositoryTests: XCTestCase {
         await MainActor.run {
             XCTAssertEqual(repository.ipState.value, .unavailable)
         }
+    }
+
+    // MARK: Tunnel Test Against The Untunnelled IP
+
+    func testTunnelTestReturningTheUntunnelledIPFails() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.disconnected)
+        mockAPIManager.mockIpAddress = "2.34.206.10"
+        try await repository.getIp(useTunnelTest: false)
+
+        setVPNStatus(.connected)
+        do {
+            try await repository.getIp(useTunnelTest: true)
+            XCTFail("Should throw tunnelNotUsed")
+        } catch {
+            XCTAssertEqual(error as? IPRepositoryError, .tunnelNotUsed)
+        }
+        XCTAssertEqual(repository.currentIp.value, "2.34.206.10")
+    }
+
+    func testTunnelTestReturningANewIPPasses() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.disconnected)
+        mockAPIManager.mockIpAddress = "2.34.206.10"
+        try await repository.getIp(useTunnelTest: false)
+
+        setVPNStatus(.connected)
+        mockAPIManager.mockIpAddress = "103.1.213.210"
+        try await repository.getIp(useTunnelTest: true)
+    }
+
+    func testTunnelTestPassesWithoutAnUntunnelledIP() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.connected)
+        mockAPIManager.mockIpAddress = "2.34.206.10"
+
+        try await repository.getIp(useTunnelTest: true)
+    }
+
+    func testIPFetchedWhileConnectedIsNotUntunnelled() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.connected)
+        mockAPIManager.mockIpAddress = "103.1.213.210"
+        try await repository.getIp(useTunnelTest: false)
+
+        try await repository.getIp(useTunnelTest: true)
+    }
+
+    func testIPFetchedWithUnknownStatusIsNotUntunnelled() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        mockAPIManager.mockIpAddress = "103.1.213.210"
+        try await repository.getIp(useTunnelTest: false)
+
+        setVPNStatus(.connected)
+        try await repository.getIp(useTunnelTest: true)
+    }
+
+    func testIPFetchedWhileConfiguringIsNotUntunnelled() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.disconnected)
+        mockVPNStateRepository.configurationState = .configuring
+        mockAPIManager.mockIpAddress = "103.1.213.210"
+        try await repository.getIp(useTunnelTest: false)
+
+        mockVPNStateRepository.configurationState = .initial
+        setVPNStatus(.connected)
+        try await repository.getIp(useTunnelTest: true)
+    }
+
+    func testIPFetchedWithoutAProfileIsUntunnelled() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.invalid)
+        mockAPIManager.mockIpAddress = "2.34.206.10"
+        try await repository.getIp(useTunnelTest: false)
+
+        setVPNStatus(.connected)
+        do {
+            try await repository.getIp(useTunnelTest: true)
+            XCTFail("Should throw tunnelNotUsed")
+        } catch {
+            XCTAssertEqual(error as? IPRepositoryError, .tunnelNotUsed)
+        }
+    }
+
+    func testCustomConfigSkipsTheUntunnelledIPCheck() async throws {
+        repository = mockContainer.resolve(IPRepository.self)!
+        setVPNStatus(.disconnected)
+        mockAPIManager.mockIpAddress = "2.34.206.10"
+        try await repository.getIp(useTunnelTest: false)
+
+        mockPreferences.mockIsCustomConfigSelected = true
+        setVPNStatus(.connected)
+        try await repository.getIp(useTunnelTest: true)
+    }
+
+    private func setVPNStatus(_ status: NEVPNStatus) {
+        mockVPNStateRepository.vpnInfo.send(VPNConnectionInfo(selectedProtocol: "IKEv2",
+                                                              selectedPort: "500",
+                                                              status: status,
+                                                              server: nil,
+                                                              killSwitch: false,
+                                                              onDemand: false))
     }
 }

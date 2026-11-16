@@ -115,7 +115,7 @@ class Repository: Assembly {
                                    logger: r.resolve(FileLogger.self)!)
         }.inObjectScope(.userScope)
         container.register(IPRepository.self) { r in
-            IPRepositoryImpl(apiManager: r.resolve(APIManager.self)!, localDatabase: r.resolve(LocalDatabase.self)!, preferences: r.resolve(Preferences.self)!, logger: logger)
+            IPRepositoryImpl(apiManager: r.resolve(APIManager.self)!, localDatabase: r.resolve(LocalDatabase.self)!, preferences: r.resolve(Preferences.self)!, vpnStateRepository: r.resolve(VPNStateRepository.self)!, logger: logger)
         }.inObjectScope(.userScope)
         container.register(MobilePlanRepository.self) { r in
             MobilePlanRepositoryImpl(

@@ -15,6 +15,11 @@ enum IPState: Equatable {
     case available(String), updating, unavailable
 }
 
+enum IPRepositoryError: Error, Equatable {
+    /// The tunnel test saw the IP from before connecting, so traffic isn't going through the tunnel.
+    case tunnelNotUsed
+}
+
 protocol IPRepository {
     var ipState: CurrentValueSubject<IPState?, Never> { get }
     var currentIp: CurrentValueSubject<String?, Never> { get }
@@ -26,17 +31,25 @@ class IPRepositoryImpl: IPRepository {
     private let apiManager: APIManager
     private let localDatabase: LocalDatabase  // Kept for migration from older versions
     private let preferences: Preferences
+    private let vpnStateRepository: VPNStateRepository
     private let logger: FileLogger
     private var wasObserved = false
+    // The last /myip result fetched while none of our tunnels was up.
+    private var untunnelledIp: String?
     private var cancellables = Set<AnyCancellable>()
 
     var ipState: CurrentValueSubject<IPState?, Never>
     let currentIp: CurrentValueSubject<String?, Never>
 
-    init(apiManager: APIManager, localDatabase: LocalDatabase, preferences: Preferences, logger: FileLogger) {
+    init(apiManager: APIManager,
+         localDatabase: LocalDatabase,
+         preferences: Preferences,
+         vpnStateRepository: VPNStateRepository,
+         logger: FileLogger) {
         self.apiManager = apiManager
         self.localDatabase = localDatabase
         self.preferences = preferences
+        self.vpnStateRepository = vpnStateRepository
         self.logger = logger
 
         // Migration: Check if IP exists in Realm (from older app versions)
@@ -103,10 +116,15 @@ class IPRepositoryImpl: IPRepository {
         }
 
         do {
+            let wasTunnelDown = isTunnelDown()
             let ipAddress = try await apiManager.getIp(useTunnelTest: useTunnelTest)
             guard !useTunnelTest else {
                 // if it was just for testing conectivity do not update the ip
                 logger.logI("IPRepositoryImpl", "IP connectivity found with: \(ipAddress.redactedIP)")
+                if await isUntunnelledIp(ipAddress) {
+                    logger.logE("IPRepositoryImpl", "Tunnel test saw the IP from before connecting: \(ipAddress.redactedIP)")
+                    throw IPRepositoryError.tunnelNotUsed
+                }
                 await MainActor.run {
                     updateState(lastState)
                 }
@@ -119,6 +137,11 @@ class IPRepositoryImpl: IPRepository {
                 }
             }
             logger.logI("IPRepositoryImpl", "IP was refreshed with: \(ipAddress.redactedIP)")
+            if wasTunnelDown && isTunnelDown() {
+                await MainActor.run {
+                    untunnelledIp = ipAddress
+                }
+            }
             currentIp.send(ipAddress)
             preferences.saveCurrentIpAddress(ip: ipAddress)
         } catch {
@@ -127,6 +150,22 @@ class IPRepositoryImpl: IPRepository {
             }
             throw error
         }
+    }
+
+    // Known disconnected (or no profile) and not configuring. An unknown status doesn't count, because
+    // the app can launch with a tunnel already running.
+    private func isTunnelDown() -> Bool {
+        guard vpnStateRepository.configurationState == .initial,
+              let status = vpnStateRepository.vpnInfo.value?.status else {
+            return false
+        }
+        return status == .disconnected || status == .invalid
+    }
+
+    // A custom config can legitimately exit from the user's own network.
+    @MainActor
+    private func isUntunnelledIp(_ ipAddress: String) -> Bool {
+        untunnelledIp == ipAddress && !preferences.isCustomConfigSelected()
     }
 
     private func updateState(_ ipState: IPState?) {

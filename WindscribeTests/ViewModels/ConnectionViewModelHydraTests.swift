@@ -131,6 +131,7 @@ struct ConnectionViewModelHydraTests {
                 ipRepository: IPRepositoryImpl(apiManager: apiManager,
                                                localDatabase: localDatabase,
                                                preferences: preferences,
+                                               vpnStateRepository: MockVPNStateRepository(),
                                                logger: logger),
                 customSoundPlaybackManager: CustomSoundPlaybackManager(preferences: preferences,
                                                                        soundManager: MockSoundManager()),

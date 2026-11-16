@@ -254,6 +254,7 @@ final class FavouriteListViewModelTests: XCTestCase {
             apiManager: apiManager,
             localDatabase: localDatabase,
             preferences: preferences,
+            vpnStateRepository: mockVPNStateRepository,
             logger: logger
         )
 

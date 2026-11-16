@@ -93,6 +93,7 @@ final class ConnectionViewModelFailoverCountdownTests: XCTestCase {
                 apiManager: apiManager,
                 localDatabase: localDatabase,
                 preferences: preferences,
+                vpnStateRepository: MockVPNStateRepository(),
                 logger: logger
             ),
             customSoundPlaybackManager: CustomSoundPlaybackManager(
