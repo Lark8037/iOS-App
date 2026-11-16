@@ -32,6 +32,7 @@ FileHandle seek/write/close raising Objective-C exceptions on the logger's appen
 | `DaKSp1JtCefmSCk9CMPCdV` | HomeWidget | `FileLoggerImpl.writeLogsToFile(_:)` (FileLoggerImpl.swift:304), `-[NSConcreteFileHandle writeData:]` exception | fixed | 3.15.1 (5420) | Same exception in the widget process; triaged 2026-W43 |
 | `CkRmKmHIy-sCxUQPW_Unht` | App | `FileLogSegmentWriter.append(_:to:)` (FileLogSegmentStore.swift:149), `writeData:` exception | fix-merged | | New in 3.15.1 (5420); fixed on `main` by !1616, not yet shipped; Triaged 2026-W44. W46: 12 on 3.15.2; !1616 is not in 3.15.2 or 3.15.3, first ships in 3.16.1 |
 | `B-E09zkeLgm5qBPcV8DIFb` | WireGuardTunnel | Same in the tunnel's logger | fix-merged | | New in 3.15.1 (5420); !1616 not yet shipped; Triaged 2026-W44. W46: !1616 first ships in 3.16.1 |
+| `DEXMrRGeZqGnNDiBbzySam` | PacketTunnel | `FileLogSegmentWriter.append(_:to:)` (FileLogSegmentStore.swift:149), `writeData:` exception | fix-merged | | Same write exception in the OpenVPN/IKEv2 tunnel's logger, 3.15.2 (5921) on iOS 26.6; !1616 first ships in 3.16.1. Triaged 2026-W47 |
 
 ### B. Realm migration invalid property
 
@@ -63,6 +64,7 @@ Main thread idle in `mach_msg2_trap` under PlugInKit/NSExtensionMain with no app
 | `DVrOK28urfVJTD_sXnjUA3` | PacketTunnel | PlugInKit (unsymbolicated) + 98392 | investigating | | As above |
 | `CP2EUO4Xf09LRdGbF_XQuD` | PacketTunnel | PlugInKit (unsymbolicated) + 106128 | investigating | | As above |
 | `DbHZNhlkaU76YbRc9S64Dz` | PacketTunnel | `-[PKService runUsingServiceListener:]` + 336 (PKService.m:219) | investigating | | Same main-thread idle SIGABRT on iOS 17.7; Triaged 2026-W44 |
+| `D2lxiAdS5iWU1yFWNzNqkF` | PacketTunnel | PlugInKit (unsymbolicated) + 103500 | investigating | | Main thread idle in the run loop, SIGABRT, while another thread is in Go's `runtime.exit_trampoline` via `crosscall2`; the same process-exit shape. 3.15.2 (5921) on iOS 18.2; triaged 2026-W47 |
 
 ### D. PacketTunnel Go-wait SIGABRT
 
@@ -88,19 +90,19 @@ Triggered thread waiting in the Go runtime while another thread runs `runtime.ex
 
 Apple splits this one crash across several signatures named after unrelated frames on other threads.
 
-**Fix in review: !1681** (2026-10-26). A template too short for the fixed inserts now throws `invalidServerConfig`, so the connect fails over instead of crashing. Set the rows to `fix-merged` when it merges and to `fixed` with the first release that ships it.
+**Fixed by !1681** (`7d5d2486a`, merged 2026-10-26). A template too short for the fixed inserts now throws `invalidServerConfig`, so the connect fails over instead of crashing. It is in `release-branch-3.16.1`, so set the rows to `fixed` with the 3.16.1 App Store build once it ships.
 
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `RJZiIZgpKXH6EuQ6iW4bl` | App | `ConfigurationsManager.editOpenVPNConfig` → `Array.insert(_:at:)` | open | | Triaged 2026-W43 |
-| `BljQ0mRLjW9TTh36J2iWen` | App | Same; Apple names it `runtime.pthread_cond_wait_trampoline` | open | | Triaged 2026-W43 |
-| `BfTDeG1_jU92lZMUlGX28J` | App | Same; Apple names it `runtime.kevent_trampoline` | open | | Triaged 2026-W43 |
-| `C0gTzLa_neVn3KtHMAOmEx` | App | Same; Apple names it `swix::connection::send_and_await_reply` | open | | Triaged 2026-W43 |
-| `DLv6v_kVaI3SezmMxhpnMD` | App | Same; Apple names it `-[UIEventFetcher threadMain]` | open | | Triaged 2026-W43 |
-| `J3hvCSjfrM_vk4G5Zesu` | App | Same; Apple names it `wsnet::DnsResolver_cares::run()` | open | | Triaged 2026-W43 |
-| `1WwuvepCLu5wH_JRfvGto` | App | Same; Apple names it `runtime.pthread_cond_timedwait_relative_np_trampoline` | open | | Triaged 2026-W44 |
-| `CEIEbTpzq_ee4V3W9x_ZqV` | App | Same; Apple names it `wsnet::WSNet_impl::WSNet_impl()` lambda | open | | Triaged 2026-W44 |
-| `DeTmi_IXuEoyZfHKp8dvOW` | App | Same; Apple names it `wsnet::DnsResolver_cares` invoke | open | | Triaged 2026-W44 |
+| `RJZiIZgpKXH6EuQ6iW4bl` | App | `ConfigurationsManager.editOpenVPNConfig` → `Array.insert(_:at:)` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W43 |
+| `BljQ0mRLjW9TTh36J2iWen` | App | Same; Apple names it `runtime.pthread_cond_wait_trampoline` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W43 |
+| `BfTDeG1_jU92lZMUlGX28J` | App | Same; Apple names it `runtime.kevent_trampoline` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W43 |
+| `C0gTzLa_neVn3KtHMAOmEx` | App | Same; Apple names it `swix::connection::send_and_await_reply` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W43 |
+| `DLv6v_kVaI3SezmMxhpnMD` | App | Same; Apple names it `-[UIEventFetcher threadMain]` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W43 |
+| `J3hvCSjfrM_vk4G5Zesu` | App | Same; Apple names it `wsnet::DnsResolver_cares::run()` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W43 |
+| `1WwuvepCLu5wH_JRfvGto` | App | Same; Apple names it `runtime.pthread_cond_timedwait_relative_np_trampoline` | fix-merged | | !1681, in 3.16.1; Triaged 2026-W44 |
+| `CEIEbTpzq_ee4V3W9x_ZqV` | App | Same; Apple names it `wsnet::WSNet_impl::WSNet_impl()` lambda | fix-merged | | !1681, in 3.16.1; Triaged 2026-W44 |
+| `DeTmi_IXuEoyZfHKp8dvOW` | App | Same; Apple names it `wsnet::DnsResolver_cares` invoke | fix-merged | | !1681, in 3.16.1; Triaged 2026-W44 |
 
 ### G. Server and location list inconsistencies
 
@@ -118,6 +120,8 @@ The legacy UIKit server, location and favourites lists (`ExpyTableView`) get out
 | `DdatH0BhzswymtNiDooGom` | App | Index out of range in `LocationsListTableViewDataSourceImpl.tableView(_:cellForRowAt:)` (LocationsListTableViewDelegate.swift:197) | open | | Triaged 2026-W43 |
 | `CRf2YRrJBl7RM_vHdVeIhk` | App | Auto Layout exception in `BaseNodeCell.updateLayout()` (BaseNodeCell.swift:192) from the favourites list | open | | Triaged 2026-W43 |
 | `BaZolSh1sicNoN7_-2jWd7` | App | SIGILL in Swift generic metadata lookup inside `MainViewController.reloadLocationsListTableView()` during a location search | open | | Legacy main screen only; Triaged 2026-W44 |
+| `BEfv4AZCSuiiGFrEl9hBIN` | App | `-[UITableView endUpdatesWithContext:]` + 120 ← `ExpyTableView.startAnimating(_:with:forSection:)` (ExpyTableView.swift:139) ← `collapse(_:)` from `didSelectRowAt` | open | | Collapsing a section after the data changed; 3.15.2 (5921) on iOS 26.5.2; triaged 2026-W47 |
+| `Cqi8BUHiKQjOO0KAW9RNZ5` | App | `_NSBitSetResize` assertion in Auto Layout ← `LocationListCell.updateLayout()` (LocationListCell.swift:141) ← `LocationsListTableViewDataSourceImpl.tableView(_:expandableCellForSection:)` | open | | Constraint activation while ExpyTableView builds a location cell, main thread; 3.15.2 (5921) on iOS 26.7.2; triaged 2026-W47 |
 
 ### H. Connect-error lookup on foreground
 
@@ -169,6 +173,9 @@ Uncaught exceptions with no frame of ours on the crashing thread, and unsymbolic
 | `CbuuI9h7lLlFzQIUKSPzm` | App | SIGSEGV inside Swift Concurrency, unsymbolicated | open | | 3.15.1 on iOS 15.1; Triaged 2026-W44 |
 | `DFILnfdbz9zhgfgYMKX09X` | App | Heap corruption detected while Observation tracks an access (`_xzm_corruption_detected`) | open | | The corruption happened earlier, elsewhere; Triaged 2026-W44 |
 | `DK12y_26mCZaMEpVOAweHZ` | PacketTunnel | RunningBoardServices "Application Triggered Fault" on a dispatch queue | open | | System assertion in the extension; Triaged 2026-W44 |
+| `4sX5nQ1c_dJ5p4lc1De1A` | App | `_BSXPCDecodeObject` exception in RunningBoardServices ← `-[PKHostPlugIn startPlugInRequest:…]` | open | | The app starting an extension; RunningBoard fails to decode the process state it got back. No frame of ours on the thread. 3.15.2 (5921) on iOS 26.5.2; triaged 2026-W47 |
+| `B1cI9KJn0jJWiuQaL7i67G` | WireGuardTunnel | `objc_retain` SIGSEGV in `-[NEExtensionProviderContext _principalObject]` ← `stopWithReason:` | open | | The system asks the tunnel to stop after its provider object is gone. No frame of ours. 3.15.2 (5921) on iOS 16.7.16; triaged 2026-W47 |
+| `CeVvzeNA-CZGUCCN67_atk` | App | `doesNotRecognizeSelector:` (+264) ← `-[UIScrollView _notifyDidScroll]` during a table scroll animation | open | | A scroll callback reaches an object that isn't the delegate any more (released list delegate); same mechanism as `aqf_jmcjHfj0alp4dQbxG`. No frame of ours. 3.15.2 (5921) on iOS 26.6.2; triaged 2026-W47 |
 
 ### M. Plan upgrade layout constraints
 
@@ -205,6 +212,7 @@ Crashes caused by code we do not ship. Tracked so the report stops flagging them
 | `CgRaN_1nEjXPewZbIy43t` | App | `dyld` allocator SIGKILL in `ImageIO IIO_ReaderHandler::buildPluginList()` | external | | System image-plugin loading, no app frame; triaged 2026-W43 |
 | `mtSg3-aCfvKbZ1npD2ZrD` | App | CODESIGNING invalid page in `dyld` from BoardServices | external | | System framework load, no app frame; triaged 2026-W43 |
 | `Bej4UIsEEQVUQlkd8xwNNC` | HomeWidget | SIGBUS in `swift_checkMetadataState` ← WidgetKit | external | | WidgetKit type lookup, no widget frame; triaged 2026-W43 |
+| `D1OhWr1Amnkvf5HNzZH-5k` | App | SIGTRAP in `AGXATelemetry::collectAndReset` (AGXMetalG15) ← `-[__NSCFNumber stringValue]` | external | | Apple's GPU driver telemetry on a background queue; the main thread was idle in `MainViewController.loadLatencyValues`. iOS 18.7.1; triaged 2026-W47 |
 
 ## tvOS
 
