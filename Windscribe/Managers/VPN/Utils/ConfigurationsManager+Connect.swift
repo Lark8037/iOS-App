@@ -255,6 +255,7 @@ extension ConfigurationsManager {
                                    proto: String,
                                    port: String,
                                    vpnSettings: VPNUserSettings) async throws -> VPNConfiguration {
+        let buildStartedAt = Date()
         do {
             do {
                 return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
@@ -263,6 +264,11 @@ extension ConfigurationsManager {
                 if Task.isCancelled { throw error }
                 logger.logI("VPNConfiguration", "Building configuration failed while a tunnel is up, disconnecting it and retrying. \(error)")
                 try? await disconnectAllManagers()
+                return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
+            } catch where isAPIUnreachable(error) && stoppedTunnel(shortlyBefore: buildStartedAt) {
+                // Calls sent while traffic moves off the stopped tunnel can time out. WSNet holds the retry until it finds an API host.
+                if Task.isCancelled { throw error }
+                logger.logI("VPNConfiguration", "Building configuration failed right after a tunnel stopped, retrying once. \(error)")
                 return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
             }
         } catch {
@@ -316,7 +322,16 @@ extension ConfigurationsManager {
     }
 
     private func hasActiveTunnel() -> Bool {
-        managers.contains { $0.connection.status == .connected || $0.connection.status == .connecting }
+        managers.contains { isRunning($0) }
+    }
+
+    private func isRunning(_ manager: NEVPNManager) -> Bool {
+        manager.connection.status == .connected || manager.connection.status == .connecting
+    }
+
+    private func stoppedTunnel(shortlyBefore date: Date) -> Bool {
+        guard let tunnelStoppedAt else { return false }
+        return date.timeIntervalSince(tunnelStoppedAt) <= tunnelStopRetryWindow
     }
 
     func getGeneralConnectError() async -> VPNConfigurationErrors? {
@@ -534,6 +549,7 @@ extension ConfigurationsManager {
         let managers = (try? await getAllManagers()) ?? []
         for activeManager in managers {
             progressPublisher?.send(.update("Active VPN manager found, starting disconnection process..."))
+            let wasRunning = isRunning(activeManager)
 #if os(iOS)
             activeManager.protocolConfiguration?.includeAllNetworks = false
 #endif
@@ -541,6 +557,9 @@ extension ConfigurationsManager {
             try await saveToPreferences(manager: activeManager)
             activeManager.connection.stopVPNTunnel()
             try? await waitForDisconnection(manager: activeManager)
+            if wasRunning {
+                tunnelStoppedAt = Date()
+            }
             progressPublisher?.send(.update("VPN disconnection initiated."))
         }
     }

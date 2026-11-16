@@ -1137,6 +1137,7 @@
 		4CD97279BBD16F785BC85E98 /* SessionRecoverySourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A872C0D8CB82A494A8FF4CF /* SessionRecoverySourceTests.swift */; };
 		7E3A1C2B9D4F6E8A0B1C2D3F /* LifecycleManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3A1C2B9D4F6E8A0B1C2D3E /* LifecycleManagerTests.swift */; };
 		A1251C0A0000000000000002 /* ConnectAttemptIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1251C0A0000000000000001 /* ConnectAttemptIsolationTests.swift */; };
+		A1183C0A0000000000000002 /* ConfigBuildRetryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1183C0A0000000000000001 /* ConfigBuildRetryTests.swift */; };
 		C59FF19F2CB998610072EF70 /* IntentCommon.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59FF19E2CB998610072EF70 /* IntentCommon.swift */; };
 		C59FF1A02CB998610072EF70 /* IntentCommon.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59FF19E2CB998610072EF70 /* IntentCommon.swift */; };
 		C59FF1A12CBB89050072EF70 /* APIUtil.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5D983C12B34DA3F0069FF3A /* APIUtil.swift */; };
@@ -2510,6 +2511,7 @@
 		5A872C0D8CB82A494A8FF4CF /* SessionRecoverySourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRecoverySourceTests.swift; sourceTree = "<group>"; };
 		7E3A1C2B9D4F6E8A0B1C2D3E /* LifecycleManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifecycleManagerTests.swift; sourceTree = "<group>"; };
 		A1251C0A0000000000000001 /* ConnectAttemptIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectAttemptIsolationTests.swift; sourceTree = "<group>"; };
+		A1183C0A0000000000000001 /* ConfigBuildRetryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigBuildRetryTests.swift; sourceTree = "<group>"; };
 		C59FF19E2CB998610072EF70 /* IntentCommon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentCommon.swift; sourceTree = "<group>"; };
 		C5A0CBB228D3FCA000F13B8E /* DispatchQueue+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DispatchQueue+Extension.swift"; sourceTree = "<group>"; };
 		C5A6F0782F3D178300AB34EF /* DisconnectReason.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisconnectReason.swift; sourceTree = "<group>"; };
@@ -5502,6 +5504,7 @@
 				5A872C0D8CB82A494A8FF4CF /* SessionRecoverySourceTests.swift */,
 				7E3A1C2B9D4F6E8A0B1C2D3E /* LifecycleManagerTests.swift */,
 				A1251C0A0000000000000001 /* ConnectAttemptIsolationTests.swift */,
+				A1183C0A0000000000000001 /* ConfigBuildRetryTests.swift */,
 				C59E9C9B2FE1BC5600FF8A8E /* ReceiptVerificationServiceTests.swift */,
 				A24A408D9F5782A1758DEE32 /* PostAuthenticationWireGuardCleanupTests.swift */,
 				C59E9CA02FE1BC5600FF8A8E /* OpenVPNEndpointTests.swift */,
@@ -8844,6 +8847,7 @@
 				4CD97279BBD16F785BC85E98 /* SessionRecoverySourceTests.swift in Sources */,
 				7E3A1C2B9D4F6E8A0B1C2D3F /* LifecycleManagerTests.swift in Sources */,
 				A1251C0A0000000000000002 /* ConnectAttemptIsolationTests.swift in Sources */,
+				A1183C0A0000000000000002 /* ConfigBuildRetryTests.swift in Sources */,
 				C59E9C9C2FE1BC5600FF8A8E /* ReceiptVerificationServiceTests.swift in Sources */,
 				051D8EF9EE9D75F6F55E3C91 /* PostAuthenticationWireGuardCleanupTests.swift in Sources */,
 				C59E9CA12FE1BC5600FF8A8E /* OpenVPNEndpointTests.swift in Sources */,

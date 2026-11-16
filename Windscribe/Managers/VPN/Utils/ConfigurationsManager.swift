@@ -86,6 +86,17 @@ class ConfigurationsManager {
     /// Wait for disconnect event after manager is disabled.
     let disconnectWaitTimeout = 5.0
 
+    /// A config build that starts this soon after a tunnel stopped is retried once if it can't reach the API.
+    let tunnelStopRetryWindow = 5.0
+
+    /// When a running tunnel was last stopped.
+    var tunnelStoppedAt: Date? {
+        get { tunnelStopLock.withLock { _tunnelStoppedAt } }
+        set { tunnelStopLock.withLock { _tunnelStoppedAt = newValue } }
+    }
+    private var _tunnelStoppedAt: Date?
+    private let tunnelStopLock = NSLock()
+
     /// Max timeout for each connection.
     func getMaxTimeout(proto: String) -> Double {
         if proto == TextsAsset.openVPN {
