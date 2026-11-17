@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
     // MARK: - Properties
@@ -33,6 +34,11 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
     private var bufferedBytes = 0
     private var activeSegment: LogSegment?
     private var activeSegmentBytes = 0
+    // Records lost since storage stopped accepting writes, and when that started. Reported once a write succeeds.
+    private var droppedRecordCount = 0
+    private var storageUnavailableSince: TimeInterval?
+    // Reaches the unified log, which works when our own files can't be written.
+    private let storageDiagnostics = os.Logger(subsystem: "com.windscribe.logging", category: "SegmentedLogWriter")
 
 #if DEBUG
     private var burstWarningHandler: (@Sendable (Int) -> Void)?
@@ -291,19 +297,30 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
         bufferedBytes = 0
 
         var pendingData = Data()
+        var pendingRecordCount = 0
         var pendingSegment: LogSegment?
+        var wroteRecords = false
+        var droppedRecords = 0
+        var storageError: Error?
 
         func writePendingData() {
             guard let segment = pendingSegment, !pendingData.isEmpty else { return }
             do {
                 try segments.append(pendingData, to: segment)
+                wroteRecords = true
             } catch {
                 // A failed append may leave a partial frame. Never append behind it.
                 activeSegment = nil
                 activeSegmentBytes = 0
-                appendToReplacementIfRemoved(pendingData, removedSegment: segment)
+                if appendToReplacementIfRemoved(pendingData, removedSegment: segment) {
+                    wroteRecords = true
+                } else {
+                    droppedRecords += pendingRecordCount
+                    storageError = error
+                }
             }
             pendingData.removeAll(keepingCapacity: true)
+            pendingRecordCount = 0
         }
 
         for record in records {
@@ -323,6 +340,7 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
                 for: record.timestamp,
                 requiredBytes: encoded.count
             ) else {
+                droppedRecords += 1
                 continue
             }
 
@@ -332,22 +350,55 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
             }
 
             pendingData.append(encoded)
+            pendingRecordCount += 1
             activeSegmentBytes += encoded.count
         }
 
         writePendingData()
+        recordStorageOutcome(droppedRecords: droppedRecords, wroteRecords: wroteRecords, error: storageError)
+    }
+
+    /// Counts records that couldn't be written. On the first write that succeeds afterwards, logs how long storage
+    /// was unavailable and how many records were lost, so a gap in the log is explained. Storage that is never
+    /// writable (for example before the first unlock) only costs records, and the next flush tries again.
+    private func recordStorageOutcome(droppedRecords: Int, wroteRecords: Bool, error: Error?) {
+        if droppedRecords > 0 {
+            if storageUnavailableSince == nil {
+                storageUnavailableSince = now()
+                let reason = error.map { String(describing: $0) } ?? "no segment could be created"
+                storageDiagnostics.error("Log storage unavailable, dropping records: \(reason, privacy: .public)")
+            }
+            droppedRecordCount += droppedRecords
+            return
+        }
+        guard wroteRecords, let unavailableSince = storageUnavailableSince else { return }
+        let seconds = max(0, Int(now() - unavailableSince))
+        let count = droppedRecordCount
+        storageUnavailableSince = nil
+        droppedRecordCount = 0
+        storageDiagnostics.notice("Log storage available again after \(seconds) s; \(count) records dropped")
+        buffer.append(
+            LogRecord(
+                timestamp: now(),
+                level: .error,
+                module: "FileLogger",
+                message: "Log storage was unavailable for \(seconds) s; \(count) records dropped."
+            )
+        )
+        flushLocked()
     }
 
     /// Another process (the host's Clear Logs action) can delete this process's active segment.
     /// A missing file cannot contain a partial frame, so write the batch once to a fresh segment.
-    private func appendToReplacementIfRemoved(_ data: Data, removedSegment: LogSegment) {
+    /// Returns whether the batch was written to the replacement.
+    private func appendToReplacementIfRemoved(_ data: Data, removedSegment: LogSegment) -> Bool {
         guard !FileManager.default.fileExists(atPath: removedSegment.url.path),
               let replacement = try? segments.createSegment(
                 bucketStart: removedSegment.bucketStart,
                 sequence: removedSegment.sequence,
                 header: codec.segmentHeader
               ) else {
-            return
+            return false
         }
 
         activeSegment = replacement
@@ -355,9 +406,11 @@ final class SegmentedLogWriter: LogWriting, @unchecked Sendable {
         do {
             try segments.append(data, to: replacement)
             activeSegmentBytes += data.count
+            return true
         } catch {
             activeSegment = nil
             activeSegmentBytes = 0
+            return false
         }
     }
 

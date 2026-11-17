@@ -916,7 +916,8 @@ final class FileLoggerTests: XCTestCase {
             XCTAssertEqual(store.appendCount, 2)
 
             writer.log(.info, module: "Test", message: "healthy", flushImmediately: true)
-            XCTAssertEqual(store.appendCount, 3)
+            // The healthy batch, then the note about the record lost to the failed append.
+            XCTAssertEqual(store.appendCount, 4)
             XCTAssertEqual(try Data(contentsOf: damaged.url), damagedBytes)
             XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 2)
             let exporter = JSONLogExporter(now: { timestamp }, segments: FileLogSegmentReader(baseURL: directory),
@@ -939,7 +940,35 @@ final class FileLoggerTests: XCTestCase {
             XCTAssertEqual(store.appendCount, 0)
             writer.log(.info, module: "Test", message: "healthy", flushImmediately: true)
             XCTAssertEqual(store.creationCount, 2)
-            XCTAssertEqual(store.appendCount, 1)
+            // The healthy batch, then the note about the dropped record.
+            XCTAssertEqual(store.appendCount, 2)
+        }
+    }
+
+    func testWriterReportsDroppedRecordsOnceStorageIsAvailableAgain() async throws {
+        try await withTemporaryDirectory { directory in
+            let clock = TestClock(1_700_000_000)
+            let store = UnavailableLogSegmentWriter(directory: directory)
+            let writer = SegmentedLogWriter(now: { clock.now }, codec: BinaryLogRecordCodec(),
+                                            segments: store, batchFlushInterval: 3600)
+            for message in ["locked 1", "locked 2", "locked 3"] {
+                writer.log(.info, module: "Test", message: message, flushImmediately: true)
+            }
+            XCTAssertEqual(store.appendCount, 0)
+
+            clock.now += 30
+            store.isAvailable = true
+            writer.log(.info, module: "Test", message: "unlocked", flushImmediately: true)
+            writer.log(.info, module: "Test", message: "later", flushImmediately: true)
+
+            let exporter = JSONLogExporter(now: { clock.now }, segments: FileLogSegmentReader(baseURL: directory),
+                                           codec: BinaryLogRecordCodec(), metadata: TestLogMetadataProvider(),
+                                           exportDirectory: directory)
+            let artifact = try await exporter.exportRetainedLogs()
+            let records = try jsonRecords(from: String(contentsOf: artifact.url, encoding: .utf8))
+            XCTAssertEqual(records.filter { $0["mod"] == "Test" }.compactMap { $0["msg"] }, ["unlocked", "later"])
+            XCTAssertEqual(records.filter { $0["mod"] == "FileLogger" && $0["msg"]?.hasPrefix("Log storage") == true }
+                .compactMap { $0["msg"] }, ["Log storage was unavailable for 30 s; 3 records dropped."])
         }
     }
 
@@ -1174,6 +1203,50 @@ private final class FailingLogSegmentWriter: LogSegmentWriting, @unchecked Senda
             defer { try? readOnly.close() }
             try readOnly.write(contentsOf: data)
         }
+        try store.append(data, to: segment)
+    }
+
+    func removeClosedSegments(olderThan cutoff: TimeInterval, retainingAtMost maximumBytes: Int) throws {
+        try store.removeClosedSegments(olderThan: cutoff, retainingAtMost: maximumBytes)
+    }
+
+    func removeAllSegments() throws {
+        try store.removeAllSegments()
+    }
+}
+
+private final class TestClock: @unchecked Sendable {
+    var now: TimeInterval
+
+    init(_ now: TimeInterval) {
+        self.now = now
+    }
+}
+
+// Rejects every segment and write until `isAvailable`, like the app group container before the first unlock.
+private final class UnavailableLogSegmentWriter: LogSegmentWriting, @unchecked Sendable {
+    // MARK: - Properties
+
+    var isAvailable = false
+    private(set) var appendCount = 0
+    private let store: FileLogSegmentWriter
+
+    // MARK: - Initializer
+
+    init(directory: URL) {
+        store = FileLogSegmentWriter(baseURL: directory, process: .app)
+    }
+
+    // MARK: - LogSegmentWriting
+
+    func createSegment(bucketStart: TimeInterval, sequence: UInt32, header: Data) throws -> LogSegment {
+        guard isAvailable else { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError) }
+        return try store.createSegment(bucketStart: bucketStart, sequence: sequence, header: header)
+    }
+
+    func append(_ data: Data, to segment: LogSegment) throws {
+        guard isAvailable else { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError) }
+        appendCount += 1
         try store.append(data, to: segment)
     }
 

@@ -1133,6 +1133,8 @@
 		B58301D0BB3E514F8B4F650D /* HydraProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 814D246765C34F1C4FF4ED8F /* HydraProfileStoreTests.swift */; };
 		CA803F6B0068192F6D4026E2 /* HydraFailClosedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABFAE2DE44F182541498E231 /* HydraFailClosedTests.swift */; };
 		7B0BA1BD83314CE099B0B6B6 /* FileLoggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5379C20530D413C94FAE88C /* FileLoggerTests.swift */; };
+		08F0D08AC0BFE7FCB649F1D0 /* StandardOutputCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665194342183076A51D5CBC3 /* StandardOutputCaptureTests.swift */; };
+		668D13F7ACFD76C9BEE817DA /* StandardOutputLineSplitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C3A8558FE304005FE74A64 /* StandardOutputLineSplitterTests.swift */; };
 		B898982EF5E8E9EC0B579063 /* ProtocolManagerFailoverCountdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0017CC81D9E74059EBAE898 /* ProtocolManagerFailoverCountdownTests.swift */; };
 		4CD97279BBD16F785BC85E98 /* SessionRecoverySourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A872C0D8CB82A494A8FF4CF /* SessionRecoverySourceTests.swift */; };
 		7E3A1C2B9D4F6E8A0B1C2D3F /* LifecycleManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3A1C2B9D4F6E8A0B1C2D3E /* LifecycleManagerTests.swift */; };
@@ -1659,7 +1661,11 @@
 		53263A2AD2DDF4B050A25E0A /* FileLogSegmentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22BB38C2260A9A4C3B79D7CA /* FileLogSegmentStore.swift */; };
 		775D7097B354F62F6502157F /* SegmentedLogWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */; };
 		7CDF972C63B3AFE19B1A54D9 /* SegmentedLogWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */; };
+		3D43A032E81B776C2740A4AA /* StandardOutputCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74A01B6DF2C3F1FE3CEA57F /* StandardOutputCapture.swift */; };
+		69A50C61C285AD13590D0422 /* StandardOutputLineSplitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01ED54C932FE97224C0CD494 /* StandardOutputLineSplitter.swift */; };
 		883C7D5C26290A5D2F1D7A65 /* SegmentedLogWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */; };
+		1CC94271A8944B04ED49EA92 /* StandardOutputCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74A01B6DF2C3F1FE3CEA57F /* StandardOutputCapture.swift */; };
+		51ADCD4A5C74989477842D27 /* StandardOutputLineSplitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01ED54C932FE97224C0CD494 /* StandardOutputLineSplitter.swift */; };
 		EDAA1FCF674585F31324796A /* SegmentedLogWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */; };
 		83397FCB8DF10A3BB43B0FB8 /* SegmentedLogWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */; };
 		614043EBAEB69C0C48B683E7 /* SegmentedLogWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */; };
@@ -2507,6 +2513,8 @@
 		814D246765C34F1C4FF4ED8F /* HydraProfileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraProfileStoreTests.swift; sourceTree = "<group>"; };
 		ABFAE2DE44F182541498E231 /* HydraFailClosedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraFailClosedTests.swift; sourceTree = "<group>"; };
 		B5379C20530D413C94FAE88C /* FileLoggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileLoggerTests.swift; sourceTree = "<group>"; };
+		665194342183076A51D5CBC3 /* StandardOutputCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardOutputCaptureTests.swift; sourceTree = "<group>"; };
+		B5C3A8558FE304005FE74A64 /* StandardOutputLineSplitterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardOutputLineSplitterTests.swift; sourceTree = "<group>"; };
 		A0017CC81D9E74059EBAE898 /* ProtocolManagerFailoverCountdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolManagerFailoverCountdownTests.swift; sourceTree = "<group>"; };
 		5A872C0D8CB82A494A8FF4CF /* SessionRecoverySourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRecoverySourceTests.swift; sourceTree = "<group>"; };
 		7E3A1C2B9D4F6E8A0B1C2D3E /* LifecycleManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifecycleManagerTests.swift; sourceTree = "<group>"; };
@@ -2883,6 +2891,8 @@
 		1F4EF5BE14DCFC318ED9B407 /* BinaryLogRecordCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinaryLogRecordCodec.swift; sourceTree = "<group>"; };
 		22BB38C2260A9A4C3B79D7CA /* FileLogSegmentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileLogSegmentStore.swift; sourceTree = "<group>"; };
 		FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentedLogWriter.swift; sourceTree = "<group>"; };
+		F74A01B6DF2C3F1FE3CEA57F /* StandardOutputCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardOutputCapture.swift; sourceTree = "<group>"; };
+		01ED54C932FE97224C0CD494 /* StandardOutputLineSplitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardOutputLineSplitter.swift; sourceTree = "<group>"; };
 		686EC0E743C36AA044477158 /* JSONLogExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONLogExporter.swift; sourceTree = "<group>"; };
 		C042FADA09E44259B59E1262 /* WSNetTunnelTestRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WSNetTunnelTestRunner.swift; sourceTree = "<group>"; };
 		09F72EF589044F43B2AB2BB1 /* WSNetTunnelTestRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WSNetTunnelTestRunnerTests.swift; sourceTree = "<group>"; };
@@ -5500,6 +5510,8 @@
 				F465A6362D5D37EF00579B5F /* AppReviewManagerTests.swift */,
 				D11900012FF0000000000001 /* ConfigurationsManagerConnectTests.swift */,
 				B5379C20530D413C94FAE88C /* FileLoggerTests.swift */,
+				665194342183076A51D5CBC3 /* StandardOutputCaptureTests.swift */,
+				B5C3A8558FE304005FE74A64 /* StandardOutputLineSplitterTests.swift */,
 				A0017CC81D9E74059EBAE898 /* ProtocolManagerFailoverCountdownTests.swift */,
 				5A872C0D8CB82A494A8FF4CF /* SessionRecoverySourceTests.swift */,
 				7E3A1C2B9D4F6E8A0B1C2D3E /* LifecycleManagerTests.swift */,
@@ -7165,6 +7177,8 @@
 				1F4EF5BE14DCFC318ED9B407 /* BinaryLogRecordCodec.swift */,
 				22BB38C2260A9A4C3B79D7CA /* FileLogSegmentStore.swift */,
 				FA54F0B92E0D7AC4FD673B3C /* SegmentedLogWriter.swift */,
+				F74A01B6DF2C3F1FE3CEA57F /* StandardOutputCapture.swift */,
+				01ED54C932FE97224C0CD494 /* StandardOutputLineSplitter.swift */,
 				686EC0E743C36AA044477158 /* JSONLogExporter.swift */,
 			);
 			path = Logging;
@@ -8383,6 +8397,8 @@
 				8E215DD5003DF1D4083250F7 /* BinaryLogRecordCodec.swift in Sources */,
 				D8E27972489828E0D975086B /* FileLogSegmentStore.swift in Sources */,
 				7CDF972C63B3AFE19B1A54D9 /* SegmentedLogWriter.swift in Sources */,
+				3D43A032E81B776C2740A4AA /* StandardOutputCapture.swift in Sources */,
+				69A50C61C285AD13590D0422 /* StandardOutputLineSplitter.swift in Sources */,
 				7E4729588F2E890254F2D961 /* JSONLogExporter.swift in Sources */,
 				9223E22A2FC4AD19007252B6 /* DCDeviceAttestation.swift in Sources */,
 				C580FE1A2B5078F0004FA857 /* InAppPurchaseManagerDelegate.swift in Sources */,
@@ -8843,6 +8859,8 @@
 				9223E1F32FB22934007252B6 /* MockPatternTests.swift in Sources */,
 				D11900022FF0000000000002 /* ConfigurationsManagerConnectTests.swift in Sources */,
 				7B0BA1BD83314CE099B0B6B6 /* FileLoggerTests.swift in Sources */,
+				08F0D08AC0BFE7FCB649F1D0 /* StandardOutputCaptureTests.swift in Sources */,
+				668D13F7ACFD76C9BEE817DA /* StandardOutputLineSplitterTests.swift in Sources */,
 				B898982EF5E8E9EC0B579063 /* ProtocolManagerFailoverCountdownTests.swift in Sources */,
 				4CD97279BBD16F785BC85E98 /* SessionRecoverySourceTests.swift in Sources */,
 				7E3A1C2B9D4F6E8A0B1C2D3F /* LifecycleManagerTests.swift in Sources */,
@@ -9029,6 +9047,8 @@
 				5A337A59AE9CE22206154B67 /* BinaryLogRecordCodec.swift in Sources */,
 				CAD9BE5091BAF302D9146883 /* FileLogSegmentStore.swift in Sources */,
 				883C7D5C26290A5D2F1D7A65 /* SegmentedLogWriter.swift in Sources */,
+				1CC94271A8944B04ED49EA92 /* StandardOutputCapture.swift in Sources */,
+				51ADCD4A5C74989477842D27 /* StandardOutputLineSplitter.swift in Sources */,
 				2BE302B89B6B28AA6D93EBB4 /* JSONLogExporter.swift in Sources */,
 				1E2CC4692F5890830077C82E /* LocationModel.swift in Sources */,
 				1EE640C92F6976F600C7FB29 /* UIConstants+Fields.swift in Sources */,
