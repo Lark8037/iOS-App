@@ -322,16 +322,7 @@ extension ConfigurationsManager {
             return trimmed.starts(with: "local-proxy") ||
                    trimmed.starts(with: "udp-stuffing") ||
                    trimmed.starts(with: "tcp-split-reset") ||
-                   trimmed.starts(with: "<i1>") ||
-                   trimmed.starts(with: "</i1>") ||
-                   trimmed.starts(with: "<i2>") ||
-                   trimmed.starts(with: "</i2>") ||
-                   trimmed.starts(with: "<i3>") ||
-                   trimmed.starts(with: "</i3>") ||
-                   trimmed.starts(with: "<i4>") ||
-                   trimmed.starts(with: "</i4>") ||
-                   trimmed.starts(with: "<i5>") ||
-                   trimmed.starts(with: "</i5>")
+                   UnblockWgParams.isOpenVPNIConfigLine(trimmed)
         }
         // The proto, remote and x509 lines are inserted at fixed positions up to index 4, so an empty or
         // truncated template can't hold them and isn't a usable server config.

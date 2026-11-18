@@ -354,6 +354,10 @@ extension PacketTunnelProvider: OpenVPNAdapterDelegate {
             }
         }
     }
+
+    func openVPNAdapter(_: OpenVPNAdapter, handleLogMessage logMessage: String) {
+        logger.logI("OpenVPN", logMessage.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 }
 
 extension PacketTunnelProvider: OpenVPNAdapterPacketFlow {

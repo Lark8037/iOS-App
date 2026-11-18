@@ -134,10 +134,17 @@ struct UnblockWgParams: Codable, Equatable {
             }
             guard !sanitizedValue.isEmpty else { continue }
 
-            // Use XML-style tags for i-packets on a single line
-            result.append("<i\(item.index)>\(sanitizedValue)</i\(item.index)>")
+            // OpenVPN3 reads `i1`..`i5` as an option with one quoted argument, as desktop writes them.
+            result.append("i\(item.index) \"\(sanitizedValue)\"")
         }
         return result
+    }
+
+    /// True for an I-packet line written by `getOpenVPNIConfigText()`, or by builds that wrote `<i1>…</i1>`.
+    static func isOpenVPNIConfigLine(_ line: String) -> Bool {
+        (1...5).contains { index in
+            line.starts(with: "i\(index) ") || line.starts(with: "<i\(index)>") || line.starts(with: "</i\(index)>")
+        }
     }
 
     func getConfigText() -> [String] {

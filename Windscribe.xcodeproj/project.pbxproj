@@ -10823,7 +10823,7 @@
 			repositoryURL = "https://github.com/Windscribe/iOSOpenVPNAdapter.git";
 			requirement = {
 				kind = revision;
-				revision = 29165e967e231ea11aceb6b84ba4080baf340b3a;
+				revision = 48fc658ead7c8994177c86021cf462737093233b;
 			};
 		};
 		C5B8573C2F2CE8EF00BD1C28 /* XCRemoteSwiftPackageReference "amneziawg-apple" */ = {
