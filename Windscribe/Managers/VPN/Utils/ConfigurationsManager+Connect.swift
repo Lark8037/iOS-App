@@ -52,7 +52,8 @@ extension ConfigurationsManager {
         let attemptId = vpnSettings.connectionAttemptId
         var nextManager: NEVPNManager?
         var isCancelled = false
-        logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.start protocol=\(proto) connection_type=\(connectionType)")
+        let logProtocol = connectionLogProtocol(locationID: locationID, requested: proto)
+        logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.start protocol=\(logProtocol) connection_type=\(connectionType)")
         let validationTask = ConnectionValidationTask()
         let task = Task { [weak self] in
             guard let self = self else { return }
@@ -68,7 +69,7 @@ extension ConfigurationsManager {
                 progressPublisher.send(.update("Building configuration..."))
                 let config = try await tryBuildingConfig(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
 
-                self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=config.built result=success protocol=\(proto)")
+                self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=config.built result=success protocol=\(logProtocol)")
                 self.logger.logI("VPNConfiguration", "Configuration built successfully \(config.description)")
                 progressPublisher.send(.update("Configuration built successfully \(config.description)"))
 
@@ -240,6 +241,21 @@ extension ConfigurationsManager {
                 }
             })
             .eraseToAnyPublisher()
+    }
+
+    /// The protocol a lifecycle log line names: a custom config's own protocol, otherwise the requested one.
+    static func logProtocol(requested proto: String, targetType: ConnectionTargetType?, customConfigProtocol: String?) -> String {
+        guard targetType == .custom, let customConfigProtocol, !customConfigProtocol.isEmpty else { return proto }
+        return customConfigProtocol
+    }
+
+    // A custom config connects with the protocol in its file, whatever is selected for other locations.
+    private func connectionLogProtocol(locationID: String, requested proto: String) -> String {
+        let targetType = locationsManager.getConnectionTargetType(id: locationID)
+        let customConfig = targetType == .custom
+            ? customConfigRepository.getCustomConfig(fileId: locationsManager.getCustomId(location: locationID))
+            : nil
+        return Self.logProtocol(requested: proto, targetType: targetType, customConfigProtocol: customConfig?.protocolType)
     }
 
     private func checkForCustomConfig(config: VPNConfiguration, proto: String, port: String) -> ProtocolPort {

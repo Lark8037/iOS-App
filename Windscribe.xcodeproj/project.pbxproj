@@ -1128,6 +1128,7 @@
 		C59E9C9C2FE1BC5600FF8A8E /* ReceiptVerificationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59E9C9B2FE1BC5600FF8A8E /* ReceiptVerificationServiceTests.swift */; };
 		051D8EF9EE9D75F6F55E3C91 /* PostAuthenticationWireGuardCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24A408D9F5782A1758DEE32 /* PostAuthenticationWireGuardCleanupTests.swift */; };
 		D11900022FF0000000000002 /* ConfigurationsManagerConnectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11900012FF0000000000001 /* ConfigurationsManagerConnectTests.swift */; };
+		43BA09FF9CEB7438AC12B56F /* ConfigurationsManagerLogProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15625C413CA2FCD2E48251A8 /* ConfigurationsManagerLogProtocolTests.swift */; };
 		C59E9CA12FE1BC5600FF8A8E /* OpenVPNEndpointTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59E9CA02FE1BC5600FF8A8E /* OpenVPNEndpointTests.swift */; };
 		4B1723C4D6A44344D41AC1DE /* HydraProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23FDACC75F1231F61A9495C /* HydraProfileTests.swift */; };
 		B58301D0BB3E514F8B4F650D /* HydraProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 814D246765C34F1C4FF4ED8F /* HydraProfileStoreTests.swift */; };
@@ -2508,6 +2509,7 @@
 		C59E9C9B2FE1BC5600FF8A8E /* ReceiptVerificationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptVerificationServiceTests.swift; sourceTree = "<group>"; };
 		A24A408D9F5782A1758DEE32 /* PostAuthenticationWireGuardCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostAuthenticationWireGuardCleanupTests.swift; sourceTree = "<group>"; };
 		D11900012FF0000000000001 /* ConfigurationsManagerConnectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationsManagerConnectTests.swift; sourceTree = "<group>"; };
+		15625C413CA2FCD2E48251A8 /* ConfigurationsManagerLogProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationsManagerLogProtocolTests.swift; sourceTree = "<group>"; };
 		C59E9CA02FE1BC5600FF8A8E /* OpenVPNEndpointTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenVPNEndpointTests.swift; sourceTree = "<group>"; };
 		C23FDACC75F1231F61A9495C /* HydraProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraProfileTests.swift; sourceTree = "<group>"; };
 		814D246765C34F1C4FF4ED8F /* HydraProfileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraProfileStoreTests.swift; sourceTree = "<group>"; };
@@ -5509,6 +5511,7 @@
 			children = (
 				F465A6362D5D37EF00579B5F /* AppReviewManagerTests.swift */,
 				D11900012FF0000000000001 /* ConfigurationsManagerConnectTests.swift */,
+				15625C413CA2FCD2E48251A8 /* ConfigurationsManagerLogProtocolTests.swift */,
 				B5379C20530D413C94FAE88C /* FileLoggerTests.swift */,
 				665194342183076A51D5CBC3 /* StandardOutputCaptureTests.swift */,
 				B5C3A8558FE304005FE74A64 /* StandardOutputLineSplitterTests.swift */,
@@ -8858,6 +8861,7 @@
 				1E0492B62F4750A40016B11F /* MockCredentialsRepository.swift in Sources */,
 				9223E1F32FB22934007252B6 /* MockPatternTests.swift in Sources */,
 				D11900022FF0000000000002 /* ConfigurationsManagerConnectTests.swift in Sources */,
+				43BA09FF9CEB7438AC12B56F /* ConfigurationsManagerLogProtocolTests.swift in Sources */,
 				7B0BA1BD83314CE099B0B6B6 /* FileLoggerTests.swift in Sources */,
 				08F0D08AC0BFE7FCB649F1D0 /* StandardOutputCaptureTests.swift in Sources */,
 				668D13F7ACFD76C9BEE817DA /* StandardOutputLineSplitterTests.swift in Sources */,
