@@ -40,7 +40,7 @@ FileHandle seek/write/close raising Objective-C exceptions on the logger's appen
 
 | Signature | Process | Crash point | Status | Fixed in | MR / notes |
 | --- | --- | --- | --- | --- | --- |
-| `CeTBM4rZiETYHs4CfwSHlI` | App | `+[RLMRealm realmWithConfiguration:confinedTo:error:]` migration block (RLMRealm.mm:474) | fix-merged | | !1617; not in 3.15.1 (5420), 3.15.2 or 3.15.3; first ships in 3.16.1 (W46) |
+| `CeTBM4rZiETYHs4CfwSHlI` | App | `+[RLMRealm realmWithConfiguration:confinedTo:error:]` migration block (RLMRealm.mm:474) | investigating | | !1617 (in 3.16.1) fixed the `showServerHealth` write. W48: still 1 crash on 3.16.1 (6419), now `RLMDynamicGetByName` reading `oldObject["groupId"]` in the `oldSchemaVersion < 52` `BestLocation` step (LocalDatabaseImpl+Migration.swift:208), reached from `RealmKeychainPortMigration.portSession` at launch. Every `BestLocation` schema in git has `groupId`, so the device's Realm file predates or diverges from them; one log, cause not confirmed |
 
 ### C. PacketTunnel run-loop SIGABRT
 
