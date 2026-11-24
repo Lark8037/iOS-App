@@ -6,6 +6,8 @@ Every issue is verified against a written test plan before its MR merges. The pl
 | --- | --- |
 | [TEST_PLAN_TEMPLATE.md](TEST_PLAN_TEMPLATE.md) | The template every issue's plan follows |
 | [IMPACT_MAP.md](IMPACT_MAP.md) | What triggers what in the app, for picking neighbour checks |
+| [`../functional-spec/`](../functional-spec/README.md) | What the app does, section by section, as ID'd rows: the source for direct checks and harnesses |
+| [`../VPN_CONNECTION.md`](../VPN_CONNECTION.md) | The connection's behaviour and how to test it (router recipes, smoke set) |
 | [`scripts/test-account.sh`](../../scripts/test-account.sh) | Test accounts from the macOS Keychain |
 
 ## The process
@@ -15,6 +17,7 @@ Every issue is verified against a written test plan before its MR merges. The pl
 3. **Implement.** Keep the plan current if the approach changes on the way, and say so on the issue.
 4. **Run the plan** against the finished build, and post the results with evidence (screenshots, log lines, captured API calls) on the MR. A failed or blocked check is reported as such, never left out.
 5. **Update the impact map** in the same MR with any coupling the work turned up.
+6. **Update the spec** in the same MR: the rows in [`../functional-spec/`](../functional-spec/README.md) (or [`../VPN_CONNECTION.md`](../VPN_CONNECTION.md) for the connection) that the change adds, changes or removes. See "Keeping it current" in the spec's README.
 
 ## Where checks run
 

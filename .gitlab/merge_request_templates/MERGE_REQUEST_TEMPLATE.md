@@ -15,6 +15,7 @@
 - [ ] Squashed any review feedback or "fixup" commits before merge or marked in the MR to do it automatically
 - [ ] Added appropriate labels to the issue like (`Platform: iOS` or `QA`; or `Bug`;) to the associated issue
 - [ ] Ran `git rebase master` (if needed)
+- [ ] Updated the spec rows this changes (`docs/functional-spec/`, `docs/VPN_CONNECTION.md`), or the change has no user-visible behaviour
 
 ## Reviewer Checklist:
 
@@ -22,5 +23,6 @@
 - [ ] Major classes, functions and non-trivial code blocks are well-commented
 - [ ] New code doesnt add any warnings
 - [ ] Test plan is specified in Issue/Ticket before merging
+- [ ] Behaviour changes are reflected in the functional spec / connection spec
 
 

@@ -21,7 +21,9 @@ Rules that apply to every plan:
 - Account: `<keychain label>`, plus what state it needs (free, pro, out of data, expired…)
 - Network setup: normal / through the debug proxy with `<mitmproxy script>` / offline / network switch
 
-**Direct checks**: what the issue asks for. One row per check, each one observable.
+**Spec rows**: the rows in `docs/functional-spec/` or `docs/VPN_CONNECTION.md` this change touches (`AUTH-12`, `VPN-34`…), and whether each is checked as is, changed, added or removed.
+
+**Direct checks**: what the issue asks for. One row per check, each one observable. Name the spec row in the Steps when there is one.
 
 | # | Steps | Expected result | Runs on | Evidence |
 | --- | --- | --- | --- | --- |
@@ -42,6 +44,8 @@ Rules that apply to every plan:
 **Not covered, and why**: anything deliberately left out (needs a device we don't have, needs a real purchase…), so nobody assumes it was tested.
 
 **Impact map updates**: chains discovered while planning that IMPACT_MAP.md doesn't list yet. Add them in the same MR.
+
+**Spec updates**: rows to add, change or strike in `docs/functional-spec/` or `docs/VPN_CONNECTION.md`. Done in the same MR.
 
 ---
 
