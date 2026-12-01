@@ -226,6 +226,32 @@ class PreferencesMainViewController: PreferredFocusedViewController {
 
     private func handleCancelAccount() {
         Task {
+            // The TV has no passkey prompt: an account without a password is told where it can
+            // be deleted. Against an API without passkeys the password is asked for as always.
+            // When the request failed, no password is asked for, since the account may have none.
+            showLoading()
+            let state = await accountViewModel.apiCallManager.passkeyAccountState()
+            hideLoading()
+            switch state {
+            case .known(let list) where list.passwordless:
+                accountViewModel.alertManager.showSimpleAlert(
+                    viewController: self,
+                    title: TextsAsset.Account.cancelAccount,
+                    message: TextsAsset.Passkey.deleteElsewhereMessage,
+                    buttonText: TextsAsset.okay
+                )
+                return
+            case .unknown:
+                accountViewModel.alertManager.showSimpleAlert(
+                    viewController: self,
+                    title: TextsAsset.error,
+                    message: TextsAsset.Passkey.signInMethodUnknown,
+                    buttonText: TextsAsset.okay
+                )
+                return
+            case .known, .unsupported:
+                break
+            }
             logger.logD("PreferencesMainViewController", "Showing delete account popup.")
             if let password = await viewModel.alertManager.askPasswordToDeleteAccount(viewController: self),
                !password.isEmpty {

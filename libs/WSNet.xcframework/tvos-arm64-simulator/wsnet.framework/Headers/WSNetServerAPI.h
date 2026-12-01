@@ -39,6 +39,7 @@ NS_ASSUME_NONNULL_BEGIN
 -(WSNetCancelableCallback*)wgConfigsConnect:(NSString*)authHash clientPublicKey:(NSString*)clientPublicKey hostname:(NSString*)hostname deviceId:(NSString*)deviceId wgTtl:(NSString*)wgTtl callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)wgConfigsPskRekey:(NSString*)authHash clientPublicKey:(NSString*)clientPublicKey callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)myIP:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)ipLookup:(NSString*)ip callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)mobileBillingPlans:(NSString*)authHash mobilePlanType:(NSString*)mobilePlanType promo:(NSString*)promo version:(int)version callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)sendPayment:(NSString*)authHash appleID:(NSString*)appleID appleData:(NSString*)appleData appleSIG:(NSString*)appleSIG callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)verifyPayment:(NSString*)authHash purchaseToken:(NSString*)purchaseToken gpPackageName:(NSString*)gpPackageName gpProductId:(NSString*)gpProductId type:(NSString*)type amazonUserId:(NSString*)amazonUserId callback:(void(^)(int, NSString*))callback;
@@ -58,8 +59,18 @@ NS_ASSUME_NONNULL_BEGIN
 -(WSNetCancelableCallback*)authTokenSignup:(NSString*)username useAsciiCaptcha:(BOOL)useAsciiCaptcha callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)passwordRecovery:(NSString*)email callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)amneziawgUnblockParams:(NSString*)authHash callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)residentialData:(NSString*)authHash callback:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)generateRandomUsername:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)generateRandomPassword:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)passkeyLoginOptions:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)passkeyRegisterOptions:(NSString*)username callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)loginWithPasskey:(NSString*)credentialJson challengeId:(NSString*)challengeId secureToken:(NSString*)secureToken captchaSolution:(NSString*)captchaSolution captchaTrailX:(NSArray<NSNumber*>*)captchaTrailX captchaTrailY:(NSArray<NSNumber*>*)captchaTrailY callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)signupWithPasskey:(NSString*)credentialJson challengeId:(NSString*)challengeId referringUsername:(NSString*)referringUsername email:(NSString*)email voucherCode:(NSString*)voucherCode secureToken:(NSString*)secureToken captchaSolution:(NSString*)captchaSolution captchaTrailX:(NSArray<NSNumber*>*)captchaTrailX captchaTrailY:(NSArray<NSNumber*>*)captchaTrailY attestationToken:(NSString*)attestationToken installer:(NSString*)installer callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)passkeys:(NSString*)authHash callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)passkeyAddOptions:(NSString*)authHash currentPassword:(NSString*)currentPassword callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)addPasskey:(NSString*)authHash credentialJson:(NSString*)credentialJson challengeId:(NSString*)challengeId name:(NSString*)name callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)deletePasskey:(NSString*)authHash passkeyId:(NSString*)passkeyId callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)passkeyReauth:(NSString*)authHash credentialJson:(NSString*)credentialJson challengeId:(NSString*)challengeId callback:(void(^)(int, NSString*))callback;
 
 @end
 

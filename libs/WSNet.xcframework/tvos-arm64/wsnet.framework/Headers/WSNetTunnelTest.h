@@ -10,6 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface WSNetTunnelTest : BridgeObject
 
 -(WSNetCancelableCallback*)start:(BOOL)isBridgeAllowed callback:(void(^)(BOOL, NSString*, NSString*))callback;
+-(WSNetCancelableCallback*)startBridgeOnly:(void(^)(BOOL, NSString*, NSString*))callback;
 
 @end
 

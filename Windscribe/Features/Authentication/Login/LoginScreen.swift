@@ -12,6 +12,7 @@ import SwiftUI
 @available(iOS 17.0, *)
 struct LoginScreen: View {
     @Environment(\.loginAuthenticating) private var loginAuthenticating
+    @Environment(\.passkeyAuthenticating) private var passkeyAuthenticating
     @Environment(\.userDataProviding) private var userDataProviding
     @Environment(\.emergencyConnecting) private var emergencyConnecting
     @Environment(\.protocolManaging) private var protocolManaging
@@ -23,6 +24,7 @@ struct LoginScreen: View {
         LoginContentView(
             viewModel: LoginScreenViewModel(
                 loginAuthenticating: loginAuthenticating,
+                passkeyAuthenticating: passkeyAuthenticating,
                 userDataProviding: userDataProviding,
                 emergencyConnecting: emergencyConnecting,
                 protocolManaging: protocolManaging,
@@ -203,6 +205,7 @@ private extension LoginContentView {
             twoFactorField
             errorDisplayView
             continueButton
+            passkeyButton
         }
     }
 
@@ -213,6 +216,7 @@ private extension LoginContentView {
             twoFactorField
             errorDisplayView
             continueButton
+            passkeyButton
         }
     }
 }
@@ -365,6 +369,14 @@ private extension LoginContentView {
         }
     }
 
+    var passkeyButton: some View {
+        PasskeyButton(title: TextsAsset.Passkey.signIn, isDarkMode: lookAndFeel.isDarkMode) {
+            focusedField = nil
+            viewModel.passkeyButtonTapped()
+        }
+        .accessibilityIdentifier("login.passkey")
+    }
+
     func binding<Value>(_ keyPath: ReferenceWritableKeyPath<LoginScreenViewModel, Value>) -> Binding<Value> {
         Binding(
             get: { viewModel[keyPath: keyPath] },
@@ -462,5 +474,36 @@ private extension LoginContentView {
                 proxy.scrollTo(field, anchor: .top)
             }
         }
+    }
+}
+
+// MARK: - Passkey button
+
+/// Secondary action of the Login and Sign Up screens that opens a system passkey sheet.
+@available(iOS 17.0, *)
+struct PasskeyButton: View {
+    let title: String
+    let isDarkMode: Bool
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "person.badge.key.fill")
+                Text(title)
+                    .multilineTextAlignment(.center)
+            }
+            .font(.medium(.body))
+            .foregroundColor(.from(.titleColor, isDarkMode))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(Color.from(.backgroundColor, isDarkMode))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.5)
     }
 }

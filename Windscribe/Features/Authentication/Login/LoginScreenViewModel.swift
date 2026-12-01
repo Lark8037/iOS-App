@@ -42,36 +42,76 @@ final class LoginScreenViewModel {
     // MARK: - Dependencies (injected via init — protocols only)
 
     private let loginAuthenticating: any LoginAuthenticating
+    private let passkeyAuthenticating: any PasskeyAuthenticating
     private let userDataProviding: any UserDataProviding
     private let emergencyConnecting: any EmergencyConnecting
     private let protocolManaging: any ProtocolManaging
     private let connectivityObserving: any ConnectivityObserving
     private let logger: any LogStoring
     private let mainRouting: any MainRouting
+    private let now: () -> Date
 
     // MARK: - Private vars
 
     private var secureToken = ""
     private var isObserving = false
+    private var isPasskeyLogin = false
+    /// An assertion the server has not judged yet. A login refused for its token or captcha (708)
+    /// leaves the passkey challenge unspent, so the assertion is sent again with a new token
+    /// instead of opening a second sheet.
+    private var pendingPasskey: PendingPasskey?
+    /// New tokens fetched after a 708 since the user tapped the passkey button.
+    private var passkeyTokenRefreshes = 0
+    /// Whether this tap may still start over by itself. Reset only by the passkey button.
+    private var mayRestartPasskeyLogin = true
+
+    private struct PendingPasskey {
+        let credentialJson: String
+        let challengeId: String
+        let obtainedAt: Date
+        /// Whether the server has already answered a login with this assertion (with 708).
+        var wasSent = false
+    }
+
+    private enum PasskeyToken {
+        /// A token is ready and needs no captcha.
+        case ready
+        /// A captcha is on screen; the flow continues from `submitCaptcha`.
+        case captchaShown
+        /// The token could not be fetched; the error is on screen.
+        case failed
+    }
+
+    /// The auth token lives 60 seconds, less than a slow passkey sheet (another device, a QR code).
+    private static let maxPasskeyTokenRefreshes = 2
+    /// The lifetime of a passkey challenge on the server.
+    private static let passkeyChallengeLifetime: TimeInterval = 5 * 60
+
+    /// The running passkey sign-in, from the token request to routing.
+    private(set) var passkeyTask: Task<Void, Never>?
 
     // MARK: - Init
 
     init(
         loginAuthenticating: any LoginAuthenticating,
+        passkeyAuthenticating: any PasskeyAuthenticating,
         userDataProviding: any UserDataProviding,
         emergencyConnecting: any EmergencyConnecting,
         protocolManaging: any ProtocolManaging,
         connectivityObserving: any ConnectivityObserving,
         logger: any LogStoring,
-        mainRouting: any MainRouting
+        mainRouting: any MainRouting,
+        now: @escaping () -> Date = Date.init
     ) {
         self.loginAuthenticating = loginAuthenticating
+        self.passkeyAuthenticating = passkeyAuthenticating
         self.userDataProviding = userDataProviding
         self.emergencyConnecting = emergencyConnecting
         self.protocolManaging = protocolManaging
         self.connectivityObserving = connectivityObserving
         self.logger = logger
         self.mainRouting = mainRouting
+        self.now = now
     }
 
     // MARK: - Lifecycle
@@ -130,6 +170,7 @@ final class LoginScreenViewModel {
             loginPassword = accountHash
         }
 
+        isPasskeyLogin = false
         failedState = nil
         showLoadingView = true
 
@@ -172,6 +213,14 @@ final class LoginScreenViewModel {
         showLoadingView = true
 
         let solution = "\(Int(captchaSolution))"
+
+        if isPasskeyLogin {
+            passkeyTask = Task {
+                await loginWithPasskey(captchaSolution: solution, captchaTrailX: trailX, captchaTrailY: trailY)
+            }
+            return
+        }
+
         let loginUsername = selectedTab == .hashed ? accountHash : username
         let loginPassword = selectedTab == .hashed ? accountHash : password
         let code2fa = show2FAField ? twoFactorCode : ""
@@ -187,7 +236,136 @@ final class LoginScreenViewModel {
         )
     }
 
+    /// Signs in with a passkey the system offers; no username is entered.
+    /// Order: token, captcha, options, system sheet, login. A captcha is solved before the sheet
+    /// opens, so a wrong captcha never costs a second sheet.
+    func passkeyButtonTapped() {
+        isPasskeyLogin = true
+        pendingPasskey = nil
+        passkeyTokenRefreshes = 0
+        mayRestartPasskeyLogin = true
+        failedState = nil
+        showLoadingView = true
+
+        passkeyTask = Task {
+            guard await requestPasskeyToken() == .ready else { return }
+            await loginWithPasskey()
+        }
+    }
+
     // MARK: - Private helpers
+
+    private func requestPasskeyToken() async -> PasskeyToken {
+        do {
+            let tokenResponse = try await loginAuthenticating.authTokenLogin(username: "", useAsciiCaptcha: false)
+            logger.logI("LoginViewModel", "Token received: \(tokenResponse.data.token.redacted)")
+            secureToken = tokenResponse.data.token
+
+            guard let captcha = tokenResponse.data.captcha else { return .ready }
+
+            logger.logI("LoginViewModel", "Captcha required before passkey login.")
+            showLoadingView = false
+            if let popupModel = CaptchaPopupModel(from: captcha) {
+                captchaData = popupModel
+                showCaptchaPopup = true
+                return .captchaShown
+            }
+            logger.logE("LoginViewModel", "Failed to decode captcha images.")
+            failedState = .network(TextsAsset.Authentication.captchaImageDecodingFailed)
+        } catch {
+            logger.logE("LoginViewModel", "Failed to get auth token: \(error)")
+            failedState = .network("\(TextsAsset.Authentication.tokenRetrievalFailed) \(error)")
+            showLoadingView = false
+        }
+        return .failed
+    }
+
+    private func loginWithPasskey(
+        captchaSolution: String = "",
+        captchaTrailX: [CGFloat] = [],
+        captchaTrailY: [CGFloat] = []
+    ) async {
+        do {
+            var passkey: PendingPasskey
+            if let pendingPasskey {
+                passkey = pendingPasskey
+            } else {
+                let loginOptions = try await loginAuthenticating.passkeyLoginOptions()
+                let request = try PasskeyCodec.assertionRequest(from: loginOptions.options)
+
+                guard case let .credential(credentialJson) = try await passkeyAuthenticating.authenticate(request) else {
+                    logger.logI("LoginViewModel", "Passkey sheet dismissed.")
+                    showLoadingView = false
+                    return
+                }
+                passkey = PendingPasskey(
+                    credentialJson: credentialJson,
+                    challengeId: loginOptions.challengeId,
+                    obtainedAt: now()
+                )
+            }
+            pendingPasskey = nil
+
+            var captcha = (solution: captchaSolution, trailX: captchaTrailX, trailY: captchaTrailY)
+            let session: SessionModel
+            while true {
+                do {
+                    session = try await loginAuthenticating.loginWithPasskey(
+                        credentialJson: passkey.credentialJson,
+                        challengeId: passkey.challengeId,
+                        secureToken: secureToken,
+                        captchaSolution: captcha.solution,
+                        captchaTrailX: captcha.trailX,
+                        captchaTrailY: captcha.trailY
+                    )
+                    break
+                } catch let Errors.apiError(apiError)
+                            where apiError.errorCode == APIError.invalidCaptchaCode
+                            && passkeyTokenRefreshes < Self.maxPasskeyTokenRefreshes {
+                    // The token expired while the sheet was up, or the captcha was wrong. The
+                    // assertion is still good: get a new token and send it again.
+                    logger.logI("LoginViewModel", "Token or captcha refused; keeping the passkey assertion for the retry.")
+                    passkeyTokenRefreshes += 1
+                    passkey.wasSent = true
+                    pendingPasskey = passkey
+
+                    switch await requestPasskeyToken() {
+                    case .ready:
+                        pendingPasskey = nil
+                        captcha = (solution: "", trailX: [], trailY: [])
+                    case .captchaShown:
+                        // No error behind the new captcha: a token that expired behind a slow
+                        // sheet answers 708 too, and that is not the user's mistake.
+                        return
+                    case .failed:
+                        pendingPasskey = nil
+                        return
+                    }
+                } catch let Errors.apiError(apiError)
+                            where apiError.errorCode == APIError.passkeyLoginFailedCode
+                            && passkey.wasSent
+                            && mayRestartPasskeyLogin
+                            && now().timeIntervalSince(passkey.obtainedAt) > Self.passkeyChallengeLifetime {
+                    // The kept assertion outlived its challenge while captchas were being solved.
+                    // Start over, once per tap; any other refusal is shown.
+                    logger.logI("LoginViewModel", "Kept passkey assertion expired; restarting the passkey login.")
+                    mayRestartPasskeyLogin = false
+                    failedState = nil
+                    guard await requestPasskeyToken() == .ready else { return }
+                    await loginWithPasskey()
+                    return
+                }
+            }
+
+            await loginAuthenticating.completePasskeyLogin(session: session)
+            logger.logI("LoginViewModel", "Passkey login successful, preparing user data for \(session.username)")
+            await prepareUserData()
+        } catch {
+            logger.logE("LoginViewModel", "Failed to login with a passkey: \(error)")
+            handleLoginError(error)
+            showLoadingView = false
+        }
+    }
 
     private func loginWithCredentials(
         username: String,
@@ -268,6 +446,8 @@ final class LoginScreenViewModel {
             showRestrictiveNetworkModal = true
         case let Errors.apiError(e):
             failedState = .api(e.errorMessage ?? TextsAsset.unknownAPIError)
+        case is PasskeyError:
+            failedState = .api(TextsAsset.Passkey.requestFailed)
         default:
             if let error = error as? Errors {
                 failedState = .network(error.description)

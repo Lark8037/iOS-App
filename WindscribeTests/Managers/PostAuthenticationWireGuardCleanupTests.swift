@@ -18,7 +18,7 @@ struct PostAuthenticationWireGuardCleanupTests {
     // MARK: - SessionManager
 
     @Test("Completing authentication clears WireGuard material and stores the session",
-          arguments: [AuthenticationMode.credentials, .signup, .ghostSignup])
+          arguments: [AuthenticationMode.credentials, .signup, .ghostSignup, .passkey, .passkeySignup])
     func completeAuthenticationClearsMaterial(mode: AuthenticationMode) async {
         let fixture = SessionFixture()
         fixture.seedRegisteredWireGuardMaterial()
@@ -110,6 +110,41 @@ struct PostAuthenticationWireGuardCleanupTests {
         await authenticator.completeSignup(session: makeSession())
 
         #expect(sessionManager.completedAuthenticationModes == [.signup])
+        #expect(sessionManager.updateFromCalled == false)
+    }
+
+    @Test("Neo passkey login completes through the session-layer authentication operation")
+    func neoPasskeyLoginUsesSessionOperation() async {
+        let sessionManager = MockSessionManager()
+        let authenticator = LegacyLoginAuthenticator(
+            apiManager: MockAPIManager(),
+            sessionManager: sessionManager,
+            userSessionRepository: MockUserSessionRepository(),
+            preferences: MockPreferences(),
+            wifiManager: MockWifiManager(),
+            hashAuthManager: MockHashAuthManager()
+        )
+
+        await authenticator.completePasskeyLogin(session: makeSession())
+
+        #expect(sessionManager.completedAuthenticationModes == [.passkey])
+        #expect(sessionManager.updateFromCalled == false)
+    }
+
+    @Test("Neo passkey signup completes through the session-layer authentication operation")
+    func neoPasskeySignupUsesSessionOperation() async {
+        let sessionManager = MockSessionManager()
+        let authenticator = LegacySignUpAuthenticator(
+            apiManager: MockAPIManager(),
+            sessionManager: sessionManager,
+            userSessionRepository: MockUserSessionRepository(),
+            preferences: MockPreferences(),
+            hashAuthManager: MockHashAuthManager()
+        )
+
+        await authenticator.completePasskeySignup(session: makeSession())
+
+        #expect(sessionManager.completedAuthenticationModes == [.passkeySignup])
         #expect(sessionManager.updateFromCalled == false)
     }
 

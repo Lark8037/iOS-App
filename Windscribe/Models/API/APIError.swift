@@ -19,6 +19,13 @@ struct APIError: Error, Equatable {
         errorMessage = data[APIParameters.Errors.errorMessage] as? String
     }
 
+    /// The captcha solution sent with a login or signup was wrong.
+    static let invalidCaptchaCode = 708
+    /// A passkey login failed, whatever the reason.
+    static let passkeyLoginFailedCode = 702
+    /// A passkey could not be verified (signup and account calls).
+    static let passkeyNotVerifiedCode = 1337
+
     func resolve() -> Errors? {
         switch errorCode {
         case 501, 502:

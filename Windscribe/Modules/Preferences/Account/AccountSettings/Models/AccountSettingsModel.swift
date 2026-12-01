@@ -157,6 +157,7 @@ enum AccountRowAction: Hashable {
     case cancelAccount
     case openLazyLogin
     case upgradeToPro
+    case openPasskeys
 }
 
 enum AccountDialogType: String, Identifiable, CaseIterable {

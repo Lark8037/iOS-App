@@ -19,6 +19,8 @@ enum AuthenticationMode: String {
     case signup
     case ghostSignup = "ghost_signup"
     case appleSSO = "apple_sso"
+    case passkey
+    case passkeySignup = "passkey_signup"
 }
 
 protocol SessionManager {

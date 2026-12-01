@@ -17,6 +17,8 @@ struct AccountScreen: View {
     @Environment(\.accountManaging) private var accountManager
     @Environment(\.preferencesReading) private var preferencesReading
     @Environment(\.ssoManaging) private var ssoManaging
+    @Environment(\.passkeyManaging) private var passkeyManaging
+    @Environment(\.passkeyAuthenticating) private var passkeyAuthenticating
     @Environment(\.logger) private var logger
 
     let openEnterEmail: () -> Void
@@ -32,6 +34,8 @@ struct AccountScreen: View {
             accountManager: accountManager,
             preferencesReading: preferencesReading,
             ssoManaging: ssoManaging,
+            passkeyManaging: passkeyManaging,
+            passkeyAuthenticating: passkeyAuthenticating,
             logger: logger
         )
 
@@ -53,6 +57,8 @@ private struct AccountContentView: View {
     @State private var upgradePromoCode: String?
     @State private var hasLoaded = false
     @State private var showCustomLazyLoginAlert = false
+    @State private var showPasskeyDeletionConfirmation = false
+    @State private var showDeletionCheckFailed = false
 
     let openEnterEmail: () -> Void
 
@@ -73,7 +79,30 @@ private struct AccountContentView: View {
             if case let .loading(isFullScreen) = viewModel.loadingState, !isFullScreen {
                 MenuLoadingOverlayView(isFullScreen: false)
             }
+
+            NavigationLink(
+                destination: PasskeysScreen(),
+                isActive: $bindable.showPasskeys,
+                label: { EmptyView() }
+            )
+            .hidden()
         }
+        .alert(TextsAsset.Account.cancelAccount, isPresented: $showPasskeyDeletionConfirmation, actions: {
+            Button(TextsAsset.confirm) {
+                viewModel.confirmCancelAccountWithPasskey()
+            }
+            Button(TextsAsset.cancel, role: .cancel) { }
+        }, message: {
+            Text(TextsAsset.Passkey.deleteAccountMessage)
+        })
+        .alert(TextsAsset.error, isPresented: $showDeletionCheckFailed, actions: {
+            Button(TextsAsset.Debug.retryAction) {
+                startAccountDeletion()
+            }
+            Button(TextsAsset.cancel, role: .cancel) { }
+        }, message: {
+            Text(TextsAsset.Passkey.signInMethodUnknown)
+        })
         .fullScreenCover(isPresented: $bindable.showPasswordResetSuccess) {
             PasswordResetSuccessView(
                 isDarkMode: lookAndFeel.isDarkMode,
@@ -120,6 +149,9 @@ private struct AccountContentView: View {
             guard !hasLoaded else { return }
             hasLoaded = true
             Task { await viewModel.loadSession() }
+        }
+        .onDisappear {
+            viewModel.screenDisappeared()
         }
     }
 
@@ -195,7 +227,7 @@ private struct AccountContentView: View {
                     backgroundColor: .from(.backgroundColor, lookAndFeel.isDarkMode)
                 ) {
                     viewModel.actionSelected()
-                    presentDialog(for: viewModel.accountDeletionDialog)
+                    startAccountDeletion()
                 }
             }
 
@@ -239,6 +271,19 @@ private struct AccountContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showCustomLazyLoginAlert)
+    }
+
+    private func startAccountDeletion() {
+        Task {
+            switch await viewModel.accountDeletionMethod() {
+            case .passkey:
+                showPasskeyDeletionConfirmation = true
+            case .dialog(let dialog):
+                presentDialog(for: dialog)
+            case .unknown:
+                showDeletionCheckFailed = true
+            }
+        }
     }
 
     private func handleConfirm(dialog selectedDialog: AccountInputDialog?, input: String) {
@@ -418,7 +463,7 @@ private struct AccountFeatureSectionView: View {
             presentDialog(.lazyLogin)
         case .cancelAccount:
             presentDialog(.password)
-        case .resendEmail:
+        case .resendEmail, .openPasskeys:
             handleRowAction(action)
         default:
             break

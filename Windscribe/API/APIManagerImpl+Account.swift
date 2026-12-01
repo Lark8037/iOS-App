@@ -218,4 +218,118 @@ extension APIManagerImpl {
             self.api.claimVoucherCode(sessionAuth, voucherCode: code, callback: completion)
         }
     }
+
+    // MARK: - Passkeys
+
+    func passkeyLoginOptions() async throws -> PasskeyLoginOptions {
+        return try await apiUtil.makeApiCall(modalType: PasskeyLoginOptions.self) { [weak self] completion in
+            self?.api.passkeyLoginOptions(completion)
+        }
+    }
+
+    func passkeyRegisterOptions(username: String) async throws -> PasskeyRegisterOptions {
+        return try await apiUtil.makeApiCall(modalType: PasskeyRegisterOptions.self) { [weak self] completion in
+            self?.api.passkeyRegisterOptions(username, callback: completion)
+        }
+    }
+
+    func loginWithPasskey(credentialJson: String,
+                          challengeId: String,
+                          secureToken: String,
+                          captchaSolution: String,
+                          captchaTrailX: [CGFloat],
+                          captchaTrailY: [CGFloat]) async throws -> SessionModel {
+        return try await apiUtil.makeApiCall(modalType: SessionModel.self) { [weak self] completion in
+            self?.api.login(
+                withPasskey: credentialJson,
+                challengeId: challengeId,
+                secureToken: secureToken,
+                captchaSolution: captchaSolution,
+                captchaTrailX: captchaTrailX.asNSNumberArray,
+                captchaTrailY: captchaTrailY.asNSNumberArray,
+                callback: completion
+            )
+        }
+    }
+
+    func signupWithPasskey(credentialJson: String,
+                           challengeId: String,
+                           referringUsername: String,
+                           email: String,
+                           voucherCode: String,
+                           secureToken: String,
+                           captchaSolution: String,
+                           captchaTrailX: [CGFloat],
+                           captchaTrailY: [CGFloat]) async throws -> SessionModel {
+        let attestationToken = (try? await deviceAttesting.generateToken()) ?? ""
+
+        return try await apiUtil.makeApiCall(modalType: SessionModel.self) { [weak self] completion in
+            self?.api.signup(
+                withPasskey: credentialJson,
+                challengeId: challengeId,
+                referringUsername: referringUsername,
+                email: email,
+                voucherCode: voucherCode,
+                secureToken: secureToken,
+                captchaSolution: captchaSolution,
+                captchaTrailX: captchaTrailX.asNSNumberArray,
+                captchaTrailY: captchaTrailY.asNSNumberArray,
+                attestationToken: attestationToken,
+                installer: DefaultValues.installer,
+                callback: completion
+            )
+        }
+    }
+
+    func getPasskeys() async throws -> PasskeyList {
+        guard let sessionAuth = userSessionRepository?.sessionAuth else {
+            throw Errors.validationFailure
+        }
+        return try await apiUtil.makeApiCall(modalType: PasskeyList.self) { completion in
+            self.api.passkeys(sessionAuth, callback: completion)
+        }
+    }
+
+    func passkeyAddOptions(currentPassword: String) async throws -> PasskeyRegisterOptions {
+        guard let sessionAuth = userSessionRepository?.sessionAuth else {
+            throw Errors.validationFailure
+        }
+        return try await apiUtil.makeApiCall(modalType: PasskeyRegisterOptions.self) { completion in
+            self.api.passkeyAddOptions(sessionAuth, currentPassword: currentPassword, callback: completion)
+        }
+    }
+
+    func addPasskey(credentialJson: String, challengeId: String, name: String) async throws -> APIMessage {
+        guard let sessionAuth = userSessionRepository?.sessionAuth else {
+            throw Errors.validationFailure
+        }
+        return try await apiUtil.makeApiCall(modalType: APIMessage.self) { completion in
+            self.api.addPasskey(sessionAuth,
+                                credentialJson: credentialJson,
+                                challengeId: challengeId,
+                                name: name,
+                                callback: completion)
+        }
+    }
+
+    func deletePasskey(id: Int) async throws -> APIMessage {
+        guard let sessionAuth = userSessionRepository?.sessionAuth else {
+            throw Errors.validationFailure
+        }
+        return try await apiUtil.makeApiCall(modalType: APIMessage.self) { completion in
+            self.api.deletePasskey(sessionAuth, passkeyId: String(id), callback: completion)
+        }
+    }
+
+    func passkeyReauth(credentialJson: String, challengeId: String) async throws -> PasskeyReauthToken {
+        guard let sessionAuth = userSessionRepository?.sessionAuth else {
+            throw Errors.validationFailure
+        }
+        return try await apiUtil.makeApiCall(modalType: PasskeyReauthToken.self) { completion in
+            self.api.passkeyReauth(sessionAuth,
+                                   credentialJson: credentialJson,
+                                   challengeId: challengeId,
+                                   callback: completion)
+        }
+    }
 }

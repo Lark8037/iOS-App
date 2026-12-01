@@ -15,6 +15,7 @@ struct SignUpScreen: View {
     let claimGhostAccount: Bool
 
     @Environment(\.signUpAuthenticating) private var signUpAuthenticating
+    @Environment(\.passkeyAuthenticating) private var passkeyAuthenticating
     @Environment(\.userDataProviding) private var userDataProviding
     @Environment(\.emergencyConnecting) private var emergencyConnecting
     @Environment(\.protocolManaging) private var protocolManaging
@@ -27,6 +28,7 @@ struct SignUpScreen: View {
             viewModel: SignUpScreenViewModel(
                 claimGhostAccount: claimGhostAccount,
                 signUpAuthenticating: signUpAuthenticating,
+                passkeyAuthenticating: passkeyAuthenticating,
                 userDataProviding: userDataProviding,
                 emergencyConnecting: emergencyConnecting,
                 protocolManaging: protocolManaging,
@@ -135,7 +137,7 @@ private struct SignUpContentView: View {
             SignupWarningView(
                 onContinue: {
                     viewModel.showEmailWarning = false
-                    viewModel.continueButtonTapped(ignoreEmailCheck: true)
+                    viewModel.continueWithoutEmail()
                 },
                 onBack: {
                     viewModel.showEmailWarning = false
@@ -274,6 +276,7 @@ private extension SignUpContentView {
             apiOrNetworkErrorLabel
             signUpButton(ignoreEmailCheck: false)
                 .padding(.top, viewModel.isReferralVisible ? 0 : 20)
+            SignUpPasskeyButton(viewModel: viewModel, claimGhostAccount: claimGhostAccount, isDarkMode: lookAndFeel.isDarkMode) { focusedField = nil }
             setupLaterButton
             Spacer()
             loginLink
@@ -290,6 +293,7 @@ private extension SignUpContentView {
             backupCheckbox
             apiOrNetworkErrorLabel
             signUpButton(ignoreEmailCheck: true)
+            SignUpAnonymousPasskeySection(viewModel: viewModel, isDarkMode: lookAndFeel.isDarkMode) { focusedField = nil }
             Spacer()
         }
     }

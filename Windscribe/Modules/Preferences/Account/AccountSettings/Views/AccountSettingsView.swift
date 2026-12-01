@@ -253,7 +253,7 @@ struct AccountSettingsView: View {
             // Button 2: Delete Account
             if viewModel.shouldShowDeleteAccountButton {
                 Button(action: {
-                    presentDialog(for: viewModel.accountDeletionDialog)
+                    viewModel.requestAccountDeletion { presentDialog(for: $0) }
                 }, label: {
                     Text(TextsAsset.Account.cancelAccount)
                         .foregroundColor(.from(.titleColor, viewModel.isDarkMode))

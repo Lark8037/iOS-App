@@ -32,6 +32,19 @@ protocol SignUpAuthenticating: Sendable {
     func generateRandomUsername() async throws -> String
     func generateRandomPassword() async throws -> String
     func completeSignup(session: SessionModel) async
+    func passkeyRegisterOptions(username: String) async throws -> PasskeyRegisterOptions
+    func signupWithPasskey(
+        credentialJson: String,
+        challengeId: String,
+        referringUsername: String,
+        email: String,
+        voucherCode: String,
+        secureToken: String,
+        captchaSolution: String,
+        captchaTrailX: [CGFloat],
+        captchaTrailY: [CGFloat]
+    ) async throws -> SessionModel
+    func completePasskeySignup(session: SessionModel) async
     func refreshSession() async throws
     func clearSession()
     func regenerateHash()
@@ -117,6 +130,39 @@ final class LegacySignUpAuthenticator: SignUpAuthenticating, @unchecked Sendable
 
     func completeSignup(session: SessionModel) async {
         await sessionManager.completeAuthentication(session: session, mode: .signup)
+        await sessionManager.updateAfterLoginIn()
+    }
+
+    func passkeyRegisterOptions(username: String) async throws -> PasskeyRegisterOptions {
+        try await apiManager.passkeyRegisterOptions(username: username)
+    }
+
+    func signupWithPasskey(
+        credentialJson: String,
+        challengeId: String,
+        referringUsername: String,
+        email: String,
+        voucherCode: String,
+        secureToken: String,
+        captchaSolution: String,
+        captchaTrailX: [CGFloat],
+        captchaTrailY: [CGFloat]
+    ) async throws -> SessionModel {
+        try await apiManager.signupWithPasskey(
+            credentialJson: credentialJson,
+            challengeId: challengeId,
+            referringUsername: referringUsername,
+            email: email,
+            voucherCode: voucherCode,
+            secureToken: secureToken,
+            captchaSolution: captchaSolution,
+            captchaTrailX: captchaTrailX,
+            captchaTrailY: captchaTrailY
+        )
+    }
+
+    func completePasskeySignup(session: SessionModel) async {
+        await sessionManager.completeAuthentication(session: session, mode: .passkeySignup)
         await sessionManager.updateAfterLoginIn()
     }
 

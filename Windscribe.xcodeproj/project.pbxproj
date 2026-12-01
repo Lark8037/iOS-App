@@ -203,6 +203,8 @@
 		1E8717652FD9C7CB00ED45F0 /* WelcomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8717642FD9C7AC00ED45F0 /* WelcomeScreen.swift */; };
 		1E8717672FD9C98F00ED45F0 /* UserDataProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8717662FD9C98C00ED45F0 /* UserDataProviding.swift */; };
 		1E8717692FD9CCE300ED45F0 /* SSOManaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8717682FD9CCDF00ED45F0 /* SSOManaging.swift */; };
+		CD9A55052FF4000000000001 /* PasskeyAuthenticating.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A55042FF4000000000001 /* PasskeyAuthenticating.swift */; };
+		CD9A56022FF5000000000001 /* PasskeyManaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A56012FF5000000000001 /* PasskeyManaging.swift */; };
 		1E87176A2FDAD1F000ED45F0 /* ServerRoutingType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6ECB622F740FD000F1E620 /* ServerRoutingType.swift */; };
 		1E87176B2FDAD1F000ED45F0 /* ServerRoutingType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6ECB622F740FD000F1E620 /* ServerRoutingType.swift */; };
 		1E87176C2FDAD1F000ED45F0 /* ServerRoutingType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6ECB622F740FD000F1E620 /* ServerRoutingType.swift */; };
@@ -675,7 +677,9 @@
 		9223E22D2FC4AD33007252B6 /* DeviceAttestingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9223E22C2FC4AD33007252B6 /* DeviceAttestingTests.swift */; };
 		927445972F61C8A20084C76A /* UIConstants+Fields.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90FD02427394FA800721874 /* UIConstants+Fields.swift */; };
 		9279914B2F86A2D6000BB9D0 /* GeneratedCredential.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9279914A2F86A2D6000BB9D0 /* GeneratedCredential.swift */; };
+		CD9A55022FF4000000000001 /* Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A55012FF4000000000001 /* Passkey.swift */; };
 		9279914C2F86A2D6000BB9D0 /* GeneratedCredential.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9279914A2F86A2D6000BB9D0 /* GeneratedCredential.swift */; };
+		CD9A55032FF4000000000001 /* Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A55012FF4000000000001 /* Passkey.swift */; };
 		9279914E2F86C638000BB9D0 /* AuthActionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9279914D2F86C638000BB9D0 /* AuthActionButton.swift */; };
 		927991502F86C74F000BB9D0 /* MockHashAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9279914F2F86C74F000BB9D0 /* MockHashAuthManager.swift */; };
 		927991522F86C766000BB9D0 /* HashAuthManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927991512F86C766000BB9D0 /* HashAuthManagerTests.swift */; };
@@ -757,6 +761,9 @@
 		92C9859F2FA3A76900326D64 /* AboutViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C9859E2FA3A76900326D64 /* AboutViewModel.swift */; };
 		92C985A12FA3A77400326D64 /* AboutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C985A02FA3A77400326D64 /* AboutScreen.swift */; };
 		92C985A42FA3A79E00326D64 /* AboutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C985A32FA3A79E00326D64 /* AboutTests.swift */; };
+		CD9A55112FF4000000000001 /* PasskeyAuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A55102FF4000000000001 /* PasskeyAuthenticationTests.swift */; };
+		CD9A55092FF4000000000001 /* PasskeyCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A55082FF4000000000001 /* PasskeyCodecTests.swift */; };
+		CD9A56042FF5000000000001 /* PasskeyAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A56032FF5000000000001 /* PasskeyAccountTests.swift */; };
 		92C985A62FAA84F600326D64 /* RealmKeychainPortMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C985A52FAA84F600326D64 /* RealmKeychainPortMigration.swift */; };
 		92C985A72FAA84F600326D64 /* RealmKeychainPortMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C985A52FAA84F600326D64 /* RealmKeychainPortMigration.swift */; };
 		92C985A92FAA858D00326D64 /* RealmKeychainPortMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C985A82FAA858D00326D64 /* RealmKeychainPortMigrationTests.swift */; };
@@ -986,6 +993,7 @@
 		C511EC1E2E43BCF7009D2C12 /* ShakeDataRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE74F862BD94A6E0031185F /* ShakeDataRepository.swift */; };
 		C512546B2DE76C8A003A58BD /* SSOManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C512546A2DE76C7A003A58BD /* SSOManager.swift */; };
 		C512546C2DE76C8A003A58BD /* SSOManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C512546A2DE76C7A003A58BD /* SSOManager.swift */; };
+		CD9A55072FF4000000000001 /* PasskeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A55062FF4000000000001 /* PasskeyManager.swift */; };
 		C512546E2DE76D06003A58BD /* SSOSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C512546D2DE76D05003A58BD /* SSOSession.swift */; };
 		C512546F2DE76D06003A58BD /* SSOSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C512546D2DE76D05003A58BD /* SSOSession.swift */; };
 		C51EEDC92C1779A900B01F8F /* LanguageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AF57D42280FCBE2004E8082 /* LanguageManager.swift */; };
@@ -1262,8 +1270,11 @@
 		CD8620022FE2000000000002 /* SignUpAuthenticating.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8620012FE2000000000001 /* SignUpAuthenticating.swift */; };
 		CD8620052FE2000000000005 /* SignUpScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8620042FE2000000000004 /* SignUpScreen.swift */; };
 		CD8620072FE2000000000007 /* SignUpScreenViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8620062FE2000000000006 /* SignUpScreenViewModel.swift */; };
+		CD9A57022FF6000000000001 /* SignUpPasskeyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A57012FF6000000000001 /* SignUpPasskeyViews.swift */; };
 		CDAC00052FD2000000000005 /* AccountScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAC00022FD2000000000002 /* AccountScreen.swift */; };
 		CDAC00062FD2000000000006 /* AccountViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAC00032FD2000000000003 /* AccountViewModel.swift */; };
+		CD9A56082FF5000000000001 /* PasskeysScreenViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A56072FF5000000000001 /* PasskeysScreenViewModel.swift */; };
+		CD9A56062FF5000000000001 /* PasskeysScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9A56052FF5000000000001 /* PasskeysScreen.swift */; };
 		CDAC00072FD2000000000007 /* AccountManaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAC00042FD2000000000004 /* AccountManaging.swift */; };
 		CDCE00042FD5000000000004 /* ConfirmEmailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCE00022FD5000000000002 /* ConfirmEmailScreen.swift */; };
 		CDCE00052FD5000000000005 /* ConfirmEmailScreenViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDCE00032FD5000000000003 /* ConfirmEmailScreenViewModel.swift */; };
@@ -1957,6 +1968,8 @@
 		1E8717642FD9C7AC00ED45F0 /* WelcomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeScreen.swift; sourceTree = "<group>"; };
 		1E8717662FD9C98C00ED45F0 /* UserDataProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDataProviding.swift; sourceTree = "<group>"; };
 		1E8717682FD9CCDF00ED45F0 /* SSOManaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSOManaging.swift; sourceTree = "<group>"; };
+		CD9A55042FF4000000000001 /* PasskeyAuthenticating.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyAuthenticating.swift; sourceTree = "<group>"; };
+		CD9A56012FF5000000000001 /* PasskeyManaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyManaging.swift; sourceTree = "<group>"; };
 		1E8717722FDAEECA00ED45F0 /* WelcomeScreenViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeScreenViewModel.swift; sourceTree = "<group>"; };
 		1E87592C2F20F12000D7767F /* UIControl+Combine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIControl+Combine.swift"; sourceTree = "<group>"; };
 		1E8759302F2105AD00D7767F /* UIButton+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIButton+Extension.swift"; sourceTree = "<group>"; };
@@ -2174,6 +2187,7 @@
 		9223E2292FC4AD19007252B6 /* DCDeviceAttestation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DCDeviceAttestation.swift; sourceTree = "<group>"; };
 		9223E22C2FC4AD33007252B6 /* DeviceAttestingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceAttestingTests.swift; sourceTree = "<group>"; };
 		9279914A2F86A2D6000BB9D0 /* GeneratedCredential.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneratedCredential.swift; sourceTree = "<group>"; };
+		CD9A55012FF4000000000001 /* Passkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Passkey.swift; sourceTree = "<group>"; };
 		9279914D2F86C638000BB9D0 /* AuthActionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthActionButton.swift; sourceTree = "<group>"; };
 		9279914F2F86C74F000BB9D0 /* MockHashAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockHashAuthManager.swift; sourceTree = "<group>"; };
 		927991512F86C766000BB9D0 /* HashAuthManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HashAuthManagerTests.swift; sourceTree = "<group>"; };
@@ -2233,6 +2247,9 @@
 		92C9859E2FA3A76900326D64 /* AboutViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutViewModel.swift; sourceTree = "<group>"; };
 		92C985A02FA3A77400326D64 /* AboutScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutScreen.swift; sourceTree = "<group>"; };
 		92C985A32FA3A79E00326D64 /* AboutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutTests.swift; sourceTree = "<group>"; };
+		CD9A55102FF4000000000001 /* PasskeyAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyAuthenticationTests.swift; sourceTree = "<group>"; };
+		CD9A55082FF4000000000001 /* PasskeyCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyCodecTests.swift; sourceTree = "<group>"; };
+		CD9A56032FF5000000000001 /* PasskeyAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyAccountTests.swift; sourceTree = "<group>"; };
 		92C985A52FAA84F600326D64 /* RealmKeychainPortMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealmKeychainPortMigration.swift; sourceTree = "<group>"; };
 		92C985A82FAA858D00326D64 /* RealmKeychainPortMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealmKeychainPortMigrationTests.swift; sourceTree = "<group>"; };
 		DD1142000000000000000001 /* RealmSchemaMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealmSchemaMigrationTests.swift; sourceTree = "<group>"; };
@@ -2433,6 +2450,7 @@
 		C50F20C52B61760000266B23 /* CoreModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreModule.swift; sourceTree = "<group>"; };
 		C50F20E12B62328F00266B23 /* ViewLogViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewLogViewModel.swift; sourceTree = "<group>"; };
 		C512546A2DE76C7A003A58BD /* SSOManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSOManager.swift; sourceTree = "<group>"; };
+		CD9A55062FF4000000000001 /* PasskeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyManager.swift; sourceTree = "<group>"; };
 		C512546D2DE76D05003A58BD /* SSOSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSOSession.swift; sourceTree = "<group>"; };
 		C51EEDCF2C18897600B01F8F /* LatencyViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatencyViewModel.swift; sourceTree = "<group>"; };
 		C51EEDD22C1C88DD00B01F8F /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
@@ -2588,8 +2606,11 @@
 		CD8620012FE2000000000001 /* SignUpAuthenticating.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpAuthenticating.swift; sourceTree = "<group>"; };
 		CD8620042FE2000000000004 /* SignUpScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpScreen.swift; sourceTree = "<group>"; };
 		CD8620062FE2000000000006 /* SignUpScreenViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpScreenViewModel.swift; sourceTree = "<group>"; };
+		CD9A57012FF6000000000001 /* SignUpPasskeyViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpPasskeyViews.swift; sourceTree = "<group>"; };
 		CDAC00022FD2000000000002 /* AccountScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountScreen.swift; sourceTree = "<group>"; };
 		CDAC00032FD2000000000003 /* AccountViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViewModel.swift; sourceTree = "<group>"; };
+		CD9A56072FF5000000000001 /* PasskeysScreenViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeysScreenViewModel.swift; sourceTree = "<group>"; };
+		CD9A56052FF5000000000001 /* PasskeysScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeysScreen.swift; sourceTree = "<group>"; };
 		CDAC00042FD2000000000004 /* AccountManaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountManaging.swift; sourceTree = "<group>"; };
 		CDCE00022FD5000000000002 /* ConfirmEmailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmEmailScreen.swift; sourceTree = "<group>"; };
 		CDCE00032FD5000000000003 /* ConfirmEmailScreenViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmEmailScreenViewModel.swift; sourceTree = "<group>"; };
@@ -4435,6 +4456,8 @@
 			isa = PBXGroup;
 			children = (
 				1E8717682FD9CCDF00ED45F0 /* SSOManaging.swift */,
+				CD9A55042FF4000000000001 /* PasskeyAuthenticating.swift */,
+				CD9A56012FF5000000000001 /* PasskeyManaging.swift */,
 				1E8717662FD9C98C00ED45F0 /* UserDataProviding.swift */,
 				CD8600012FE0000000000001 /* EmergencyConnecting.swift */,
 				CD8610012FE1000000000001 /* LoginAuthenticating.swift */,
@@ -4478,6 +4501,9 @@
 				C0DE12390000000000000001 /* AccountPlanRowsTests.swift */,
 				1E55B7212FBE149C0007BE80 /* GeneralTests.swift */,
 				92C985A32FA3A79E00326D64 /* AboutTests.swift */,
+				CD9A55102FF4000000000001 /* PasskeyAuthenticationTests.swift */,
+				CD9A55082FF4000000000001 /* PasskeyCodecTests.swift */,
+				CD9A56032FF5000000000001 /* PasskeyAccountTests.swift */,
 				92EFE9C32FACEA3B00B381CB /* AdapterStreamEquivalenceTests.swift */,
 				9223E1F22FB22934007252B6 /* MockPatternTests.swift */,
 			);
@@ -5008,6 +5034,7 @@
 			isa = PBXGroup;
 			children = (
 				C512546A2DE76C7A003A58BD /* SSOManager.swift */,
+				CD9A55062FF4000000000001 /* PasskeyManager.swift */,
 			);
 			path = SSO;
 			sourceTree = "<group>";
@@ -5405,6 +5432,7 @@
 			isa = PBXGroup;
 			children = (
 				CD8620062FE2000000000006 /* SignUpScreenViewModel.swift */,
+				CD9A57012FF6000000000001 /* SignUpPasskeyViews.swift */,
 				CD8620042FE2000000000004 /* SignUpScreen.swift */,
 			);
 			path = SignUp;
@@ -5418,6 +5446,7 @@
 				CDCE00012FD5000000000001 /* ConfirmEmail */,
 				CDAC00022FD2000000000002 /* AccountScreen.swift */,
 				CDAC00032FD2000000000003 /* AccountViewModel.swift */,
+				CD9A56092FF5000000000001 /* Passkeys */,
 			);
 			path = Account;
 			sourceTree = "<group>";
@@ -5977,6 +6006,7 @@
 				AF36A1FC237DC02200BDDCDB /* APIMessage.swift */,
 				AF914A7323CE2011002D3041 /* Token.swift */,
 				9279914A2F86A2D6000BB9D0 /* GeneratedCredential.swift */,
+				CD9A55012FF4000000000001 /* Passkey.swift */,
 				92B7B55D2F8D591A006B69DF /* CheckUpdateModel.swift */,
 			);
 			path = API;
@@ -7230,6 +7260,15 @@
 			path = Main;
 			sourceTree = "<group>";
 		};
+		CD9A56092FF5000000000001 /* Passkeys */ = {
+			isa = PBXGroup;
+			children = (
+				CD9A56052FF5000000000001 /* PasskeysScreen.swift */,
+				CD9A56072FF5000000000001 /* PasskeysScreenViewModel.swift */,
+			);
+			path = Passkeys;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXLegacyTarget section */
@@ -7824,6 +7863,7 @@
 				59FC74182C51544200021CD1 /* MyIP.swift in Sources */,
 				C5387E992CD46C18008A26EE /* VPNManager+Connect.swift in Sources */,
 				9279914C2F86A2D6000BB9D0 /* GeneratedCredential.swift in Sources */,
+				CD9A55032FF4000000000001 /* Passkey.swift in Sources */,
 				59E4A7D02C73D84300987F99 /* ServerDetailTableViewCell.swift in Sources */,
 				599BA2B02C63EA8B00F0D1E4 /* HomeButton.swift in Sources */,
 				59FC74822C52D7D500021CD1 /* WelcomeRouter.swift in Sources */,
@@ -8266,6 +8306,7 @@
 				E94E34F728B2817000E76D14 /* FeatureExplainer.swift in Sources */,
 				AF54C6C8228B378B00DAAB07 /* AutomaticMode.swift in Sources */,
 				9279914B2F86A2D6000BB9D0 /* GeneratedCredential.swift in Sources */,
+				CD9A55022FF4000000000001 /* Passkey.swift in Sources */,
 				F431AB992E26CD350072A1B4 /* EnterCredentialsViewModel.swift in Sources */,
 				F49C45B42DCD290D007E5EF1 /* AccountSettingsViewModel.swift in Sources */,
 				1E55B7202FBCB2300007BE80 /* BaseContentView.swift in Sources */,
@@ -8356,6 +8397,8 @@
 				1E262C7B2FC89AB200F36F94 /* PreferencesContentView.swift in Sources */,
 				CDAC00052FD2000000000005 /* AccountScreen.swift in Sources */,
 				CDAC00062FD2000000000006 /* AccountViewModel.swift in Sources */,
+				CD9A56082FF5000000000001 /* PasskeysScreenViewModel.swift in Sources */,
+				CD9A56062FF5000000000001 /* PasskeysScreen.swift in Sources */,
 				CDAC00072FD2000000000007 /* AccountManaging.swift in Sources */,
 				CDGA00042FD3000000000004 /* GhostAccountScreen.swift in Sources */,
 				CDGA00052FD3000000000005 /* GhostAccountScreenViewModel.swift in Sources */,
@@ -8665,6 +8708,7 @@
 				E9219FEF2885AF900026E544 /* UIEdgeInsets+ Extension.swift in Sources */,
 				C56FCBF22B2B9F37008DE7D4 /* AppModulesCommon.swift in Sources */,
 				C512546C2DE76C8A003A58BD /* SSOManager.swift in Sources */,
+				CD9A55072FF4000000000001 /* PasskeyManager.swift in Sources */,
 				1EBD1FB32C417D9400E90A4E /* LocalDatabaseImpl+Migration.swift in Sources */,
 				1EB7A3D52E6B1A2D0028EA11 /* PreferencesBaseViewModel.swift in Sources */,
 				92B7B5DA2F92E597006B69DF /* GRDBLocalDatabaseImpl+Utility.swift in Sources */,
@@ -8777,6 +8821,7 @@
 				CD8620022FE2000000000002 /* SignUpAuthenticating.swift in Sources */,
 				CD8620052FE2000000000005 /* SignUpScreen.swift in Sources */,
 				CD8620072FE2000000000007 /* SignUpScreenViewModel.swift in Sources */,
+				CD9A57022FF6000000000001 /* SignUpPasskeyViews.swift in Sources */,
 				1E60E0172CAD664300623CD5 /* ContainerResolver.swift in Sources */,
 				92C985B32FABBB8300326D64 /* SessionProviding.swift in Sources */,
 				1EA91DCB2BE51E7200496DF8 /* CustomConfigPickerViewModel.swift in Sources */,
@@ -8809,6 +8854,8 @@
 				92C985AB2FABBB2000326D64 /* VPNConnecting.swift in Sources */,
 				AF54C6BC228215A700DAAB07 /* UIDevice+Extension.swift in Sources */,
 				1E8717692FD9CCE300ED45F0 /* SSOManaging.swift in Sources */,
+				CD9A55052FF4000000000001 /* PasskeyAuthenticating.swift in Sources */,
+				CD9A56022FF5000000000001 /* PasskeyManaging.swift in Sources */,
 				AF36BF1022FC971E00FCC6F4 /* WSTextField.swift in Sources */,
 				F41190272D7FC79C00AC7EB6 /* WelcomeView.swift in Sources */,
 				1EB67FA52DE8C28E00729052 /* NetworkSettingsViewModel.swift in Sources */,
@@ -8890,6 +8937,9 @@
 				1EFFD0432E99389B005603FB /* MockUserSessionRepository.swift in Sources */,
 				1E0492D22F4779000016B11F /* BridgeApiRepositoryTests.swift in Sources */,
 				92C985A42FA3A79E00326D64 /* AboutTests.swift in Sources */,
+				CD9A55112FF4000000000001 /* PasskeyAuthenticationTests.swift in Sources */,
+				CD9A55092FF4000000000001 /* PasskeyCodecTests.swift in Sources */,
+				CD9A56042FF5000000000001 /* PasskeyAccountTests.swift in Sources */,
 				C5D983C72B34E5AA0069FF3A /* APIUtilTests.swift in Sources */,
 				1EE62A8C2F3CEB8A008CC7AA /* EmergencyRepositoryTests.swift in Sources */,
 				F41AC7A02EA950E400673A11 /* UserSessionRepositoryTests.swift in Sources */,

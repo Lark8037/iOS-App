@@ -21,6 +21,7 @@ protocol AccountSettingsViewModel: PreferencesBaseViewModel {
     var accountDeletionDialog: AccountInputDialog { get }
 
     func loadSession()
+    func requestAccountDeletion(present: @escaping (AccountInputDialog) -> Void)
     func handleRowAction(_ action: AccountRowAction)
     func resetPassword()
     func confirmCancelAccountWithAppleSSO()
@@ -242,6 +243,40 @@ final class AccountSettingsViewModelImpl: PreferencesBaseViewModelImpl, AccountS
 
     func confirmCancelAccount(password: String) {
         cancelAccount(password: password)
+    }
+
+    /// Presents the deletion prompt, except for an account without a password: this screen has no
+    /// passkey prompt, so it says where such an account can be deleted. Against an API without
+    /// passkeys the prompt is as it always was. When the request failed, no prompt is shown, since
+    /// it could ask for a password or hash that does not exist; the user is asked to try again.
+    func requestAccountDeletion(present: @escaping (AccountInputDialog) -> Void) {
+        loadingState = .loading(isFullScreen: false)
+
+        Task { [weak self] in
+            guard let self = self else { return }
+            let state = await self.apiManager.passkeyAccountState()
+            await MainActor.run {
+                self.loadingState = .success
+                let dialog = self.accountDeletionDialog
+                switch state {
+                case .known(let list) where list.passwordless:
+                    self.alertMessage = AccountSettingsAlertContent(
+                        title: TextsAsset.Account.cancelAccount,
+                        message: TextsAsset.Passkey.deleteElsewhereMessage,
+                        buttonText: TextsAsset.okay)
+                case .known, .unsupported:
+                    present(dialog)
+                case .unknown where dialog == .appleSSO:
+                    // Apple sign-in confirms with Apple, whatever the account's passkeys are.
+                    present(dialog)
+                case .unknown:
+                    self.alertMessage = AccountSettingsAlertContent(
+                        title: TextsAsset.error,
+                        message: TextsAsset.Passkey.signInMethodUnknown,
+                        buttonText: TextsAsset.okay)
+                }
+            }
+        }
     }
 
     func confirmCancelAccountWithAppleSSO() {

@@ -8,25 +8,25 @@ Shorthand: **SM** `Windscribe/Managers/Session/SessionManager.swift` · **USR** 
 
 ## Session update: the hub
 
-Almost everything account-related flows through one place. `getSession` (SM:207) → `updateFrom` (SM:243) → `USR.update` (USR:78):
+Almost everything account-related flows through one place. `getSession` (SM:209) → `updateFrom` (SM:245) → `USR.update` (USR:78):
 
 - Saves the session (USR:82) and the AmneziaWG config id (USR:83).
 - Applies the **server inventory diff**, which republishes the server list (LLR:262). See [Server list refresh](#server-list-refresh).
 - Publishes `sessionModelSubject` (USR:96) and saves the auth hash to the shared keychain (USR:98), which the tunnel extensions read.
-- Refreshes anti-censorship params when needed (SM:245). In Auto mode this can flip the circumvent-censorship preference (USR:83 → `AntiCensorshipRepository.swift:100-113`).
+- Refreshes anti-censorship params when needed (SM:247). In Auto mode this can flip the circumvent-censorship preference (USR:83 → `AntiCensorshipRepository.swift:100-113`).
 
 `sessionModelSubject` then drives:
 
 | Reaction | Where |
 | --- | --- |
-| Status ≠ active deletes the WireGuard keys; banned, or out of data without a custom config, disables the VPN | `checkForStatus` (SM:281) |
-| Location change → server list refresh. Static IP count change → static IPs and their pings. Pro↔free → server list, OpenVPN/IKEv2 credentials, WireGuard keys deleted. Ban or out-of-data lifted → credentials. Missing WireGuard port map → server list and port map. Last step: `userStatus` saved to shared storage | `checkForSessionChange` (SM:302–338) |
-| Full re-ping and best-location pick, only while disconnected | `latencyRepo.checkLocationsValidity` (SM:261) |
+| Status ≠ active deletes the WireGuard keys; banned, or out of data without a custom config, disables the VPN | `checkForStatus` (SM:283) |
+| Location change → server list refresh. Static IP count change → static IPs and their pings. Pro↔free → server list, OpenVPN/IKEv2 credentials, WireGuard keys deleted. Ban or out-of-data lifted → credentials. Missing WireGuard port map → server list and port map. Last step: `userStatus` saved to shared storage | `checkForSessionChange` (SM:304–340) |
+| Full re-ping and best-location pick, only while disconnected | `latencyRepo.checkLocationsValidity` (SM:263) |
 | Main screen: pro icon, footers, table reloads, ghost-claim prompt, banned / out-of-data / pro-expired popups | `MainViewController+Selector.swift:51` (`updateUIForSession`) |
 | Data-left footer, location and favourites tables, account settings, confirm email | `FreeAccountFooterView.swift:23`, `LocationsListTableViewDelegate.swift:115`, `FavNodesListTableViewDataSource+Delegate.swift:85`, `AccountSettingsViewModel.swift:103`, `ConfirmEmailViewModel.swift:71` |
 | Newer screens (Preferences, Account, Ghost account, Confirm email, Enter email) | through `LegacySessionProvider.sessionUpdates` (`Windscribe/Services/Protocols/SessionProviding.swift:38`) |
 
-**What triggers a session update:** app launch (LM:109) · foreground (LM:216) · a **60s timer** started by the main screen (SM:119) · routing-type change (SM:110) · login, signup and ghost claim · purchase and restore · push `user_downgraded` / `user_expired` (`PushNotificationManagerImpl.swift:64-70`) · VPN auth failure (`VPNManager+Connect.swift:165,214`) · disconnect for an invalid session or account limit (`VPNManager+ConnectionStatus.swift:97` → LM:99) · a failed fetch (SM:211) · the tunnel health check (`ControlPlane.swift:66`) on the next foreground · closing the in-app Safari sheet, opening account settings, returning to confirm email.
+**What triggers a session update:** app launch (LM:109) · foreground (LM:216) · a **60s timer** started by the main screen (SM:121) · routing-type change (SM:112) · login, signup and ghost claim · purchase and restore · push `user_downgraded` / `user_expired` (`PushNotificationManagerImpl.swift:64-70`) · VPN auth failure (`VPNManager+Connect.swift:165,214`) · disconnect for an invalid session or account limit (`VPNManager+ConnectionStatus.swift:97` → LM:99) · a failed fetch (SM:213) · the tunnel health check (`ControlPlane.swift:66`) on the next foreground · closing the in-app Safari sheet, opening account settings, returning to confirm email.
 
 **Neighbour checks when the session or account state changes:** the main screen's pro/free UI and popups, the location list (pro locations unlocked or locked), the selected and best location, WireGuard connect (keys may have been deleted), the tunnel staying up, and the Preferences and Account screens.
 
@@ -34,12 +34,16 @@ Almost everything account-related flows through one place. `getSession` (SM:207)
 
 | Trigger | What it sets off |
 | --- | --- |
-| Login / signup (`LoginAuthenticating.swift:78`, `SignUpAuthenticating.swift:118`) | Saves login date and current Wi-Fi networks → clears WireGuard material (SM:234) → full server list and another session fetch (SM:238) → `prepareUserData` (`UserDataRepository.swift:41`): best location, quick ping of 10 nearby servers, OpenVPN/IKEv2/server config, port map, notifications, static IPs |
-| Login with a code (`login(auth:)`, SM:221) | Same, but in a detached Task: the call returns before the data is ready |
+| Login / signup, with a password or a passkey (`LoginAuthenticating.swift:118`, `SignUpAuthenticating.swift:131`, `:164`) | Saves login date and current Wi-Fi networks → clears WireGuard material (SM:236) → full server list and another session fetch (SM:240) → `prepareUserData` (`UserDataRepository.swift:41`): best location, quick ping of 10 nearby servers, OpenVPN/IKEv2/server config, port map, notifications, static IPs |
+| Login with a code (`login(auth:)`, SM:223) | Same, but in a detached Task: the call returns before the data is ready |
+| Passkey login / signup with a refused captcha (708) | Also what an expired 60-second token answers after a slow sheet. A new token (and its captcha, if it has one), then the same credential again: no second passkey sheet, at most two new tokens per tap (`LoginScreenViewModel.loginWithPasskey`, `SignUpScreenViewModel.registerAndSignUpWithPasskey`). Sign-up never starts over by itself; login does once per tap, only for a kept assertion older than the 5-minute challenge |
+| Account → Passkeys (`Windscribe/Features/Account/Passkeys/`) | `GET /Passkeys` on open and after every add or remove. Adding or removing a passkey does not end sessions or touch the session model |
+| Deleting an account (`AccountViewModel.accountDeletionMethod`) | `GET /Passkeys`, read when the Account screen loads (and again on the delete tap if that failed), decides `passwordless` and whether the account is a hashed one (`AccountViewModel.loadPasskeyState`); the info rows are rebuilt when it answers. Passwordless → passkey sheet → `Passkeys/reauth` → the token as the password of the delete call → logout. An API without passkey endpoints (404 `null` → `PasskeyAccountState.unsupported`) → the old password / hash / Apple prompt and no Passkeys row. A failed request → nothing is asked for: an error with a retry (Apple sign-in still confirms with Apple) |
+| Deleting an account on the legacy iOS 15–16 screen or on tvOS | One `GET /Passkeys` before the prompt (`APIManager.passkeyAccountState`). Passwordless → a message saying where the account can be deleted, no prompt. Has a password, or the API has no passkey endpoints → the prompt as before. Request failed → an error, no prompt |
 | Sign in with Apple (`SSOManager.swift:105`) | Calls `USR.update` directly, skipping the anti-censorship refresh; clears WireGuard only on sign-in |
 | Ghost account claim (`SignUpScreenViewModel.swift:370`) | Free → session refresh; pro → `prepareUserData`. tvOS also has ghost token signup (`WindscribeTV/UI/Authentication/Welcome/Models/WelcomeViewModel.swift:69`) |
 | Emergency connect | Login checks whether emergency configs need cleaning up (`EmergencyRepositoryImpl.swift:66`), then `refreshProtocols` (`WelcomeScreenViewModel.swift:143`) |
-| Logout (SM:341), also from a `.sessionLogout` connect error (`ConnectionViewModel.swift:653`) or an invalid session on refresh (SM:154) | Welcome screen → VPN profiles removed → SSO sign-out → server session deleted → `userLoggedOut` stops the timer → session, auth, WireGuard material, connection count, badge, custom configs and the whole local database cleared (publishers emit empty, `LocalDatabaseImpl+Utility.swift:104`) → favourites, selected location and timestamps cleared → user scope reset |
+| Logout (SM:343), also from a `.sessionLogout` connect error (`ConnectionViewModel.swift:653`) or an invalid session on refresh (SM:156) | Welcome screen → VPN profiles removed → SSO sign-out → server session deleted → `userLoggedOut` stops the timer → session, auth, WireGuard material, connection count, badge, custom configs and the whole local database cleared (publishers emit empty, `LocalDatabaseImpl+Utility.swift:104`) → favourites, selected location and timestamps cleared → user scope reset |
 
 **Neighbour checks:** after login, the location list, the best location and the first connect on each protocol. After logout and logging back in (same app launch), push handling and the widget.
 
@@ -93,7 +97,7 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
 
 ## Server list refresh
 
-**Triggers:** app start (LM:122) · every session update, so **every 60s** (USR:85-88) · routing-type change (LLR:97) · location or pro status change and missing port map (SM:303-335) · login (SM:228,239) · `MainViewModelImpl.swift:579` · a `locationNotFound` connect error (`MainViewController+Bindings.swift:233`). Pull-to-refresh does **not** refetch the list, it only pings (`RefreshControls.swift:25`).
+**Triggers:** app start (LM:122) · every session update, so **every 60s** (USR:85-88) · routing-type change (LLR:97) · location or pro status change and missing port map (SM:305-337) · login (SM:230,241) · `MainViewModelImpl.swift:579` · a `locationNotFound` connect error (`MainViewController+Bindings.swift:233`). Pull-to-refresh does **not** refetch the list, it only pings (`RefreshControls.swift:25`).
 
 **Reactions** (`recomputeAndPublish`, LLR:148-150):
 - datacenters → latency run (`LatencyRepository.swift:90`)
@@ -104,7 +108,7 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
 
 ## Latency
 
-**Triggers:** a server list publish (throttled 1s), the VPN disconnect edge, a session change, a static IP count change (SM:317), the quick ping after login, pull-to-refresh (disabled while connected), and 2s after a disconnect when flagged (CVM:520). Pings are skipped while connected and cancelled when a connect starts.
+**Triggers:** a server list publish (throttled 1s), the VPN disconnect edge, a session change, a static IP count change (SM:319), the quick ping after login, pull-to-refresh (disabled while connected), and 2s after a disconnect when flagged (CVM:520). Pings are skipped while connected and cancelled when a connect starts.
 
 **Consumers:** the list re-sorts or reloads (`MainViewController+Bindings.swift:15`). `refreshBestLocation` → `LocationsManager.saveBestLocation` (`:234`) → `checkLocationValidity` (`:297`) can move the selected location to a sibling or to the best location.
 
@@ -115,7 +119,7 @@ Network rules screen (`NetworkSettingsViewModel.swift`): a trust toggle rebuilds
 | Protocol, port, connection mode | `refreshProtocols(reset)` (`ProtocolManager.swift:126-162`); no reconnect |
 | Kill switch, allow LAN, DNS | Saved only (`ConnectionSettingsViewModel.swift:203-217`). Applied at the next connect (`VPNManager.swift:144`, `VPNUserSettings.swift:59,125`), or when the OS restarts the tunnel on demand |
 | Circumvent censorship | Read when a config is built (`ConfigurationsManager+config.swift:349`) and inside the tunnels. The WSNet API's TLS padding is set only at launch (`CoreModule.swift:88`), so API traffic changes only after a relaunch |
-| Routing type | Server list refetch and session update (SM:110) |
+| Routing type | Server list refetch and session update (SM:112) |
 | Language | Selected location re-published (`LocationsManager.swift:93`): name, flag and lists refresh |
 | Appearance | UI only (`LookAndFeelRepository.swift:63`) |
 
@@ -156,7 +160,7 @@ Preferences live in the `group.com.windscribe.vpn` app group (`PreferencesImpl.s
 1. **Free users re-ping every server every minute.** Session equality includes `trafficUsed`, so each 60s tick for a free user using data counts as a change. That runs `checkForSessionChange` and a full re-ping, and the best location can jump.
 2. **A fresh upgrade or downgrade can drop the tunnel.** `userStatus` reaches shared storage only at the end of `checkForSessionChange`, after network calls and a 3s wait. A tunnel health check in that window disconnects with `userStatusChanged`.
 3. **A removed server can make the app connect twice.** When the connected location's servers disappear from a server list update (`checkForForceDisconnect`, `LocationsManager.swift:186`), `moveToSisterLocation` saves the new target with reconnect on (`LocationsManager.swift:211`), which calls `enableConnection` through `selectedLocationUpdated` (CVM:227), and `checkForForceDisconnect` in CVM:430 calls it again.
-4. **Some screens read a stale session.** A non-forced update returns at once if one is already running (SM:193), so account settings and `upgrade()` can read the old pro/ghost state. Restore avoids this by waiting.
+4. **Some screens read a stale session.** A non-forced update returns at once if one is already running (SM:195), so account settings and `upgrade()` can read the old pro/ghost state. Restore avoids this by waiting.
 5. **After logout and re-login in the same launch, push may stop working.** `AppDelegate` and `SceneDelegate` keep `lazy` references from before logout. Their old repository has no auth hash, so downgrade/expiry pushes and token refreshes may silently do nothing. Not yet reproduced.
 6. **Banned or out-of-data hides the pro-expired popup**, because those popups return early (`MainViewController+Selector.swift:70,80`).
 7. **A failing refresh can loop.** It fires the disconnect-reason trigger, which reloads managers and forces another refresh; with a stored connect error (`authFailure` offline) each failure resets the profiles again.

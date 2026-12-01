@@ -2186,6 +2186,96 @@ enum TextsAsset {
             return "Back".localized
         }
     }
+
+    enum Passkey {
+        static var signIn: String {
+            return "Sign in with a passkey".localized
+        }
+
+        static var signUp: String {
+            return "Sign up with a passkey".localized
+        }
+
+        static var signUpAnonymously: String {
+            return "Sign up anonymously with a passkey".localized
+        }
+
+        static var anonymousExplanation: String {
+            return "No username, password or email. The passkey is the only way to sign in to this account, so it cannot be recovered if you lose it.".localized
+        }
+
+        static var requestFailed: String {
+            return "The passkey request could not be completed. Please try again.".localized
+        }
+
+        static var title: String {
+            return "Passkeys".localized
+        }
+
+        static var rowDescription: String {
+            return "Sign in without a password using Face ID, Touch ID or your device passcode.".localized
+        }
+
+        static var explanation: String {
+            return "A passkey signs you in with Face ID, Touch ID or your device passcode instead of a password.".localized
+        }
+
+        static var none: String {
+            return "No passkeys yet.".localized
+        }
+
+        static var add: String {
+            return "Add a passkey".localized
+        }
+
+        static var unnamed: String {
+            return "Passkey".localized
+        }
+
+        static var added: String {
+            return "Added".localized
+        }
+
+        static var lastUsed: String {
+            return "Last used".localized
+        }
+
+        static var neverUsed: String {
+            return "Never used".localized
+        }
+
+        static var addPasswordPrompt: String {
+            return "Enter your current password to add a passkey.".localized
+        }
+
+        static var addHashPrompt: String {
+            return "Enter your account hash to add a passkey.".localized
+        }
+
+        static var removeTitle: String {
+            return "Remove passkey?".localized
+        }
+
+        static var removeMessage: String {
+            return "You will no longer be able to sign in with this passkey.".localized
+        }
+
+        static var ssoExplanation: String {
+            return "Passkeys cannot be added to an account that signs in with Apple or Google.".localized
+        }
+
+        static var deleteAccountMessage: String {
+            return "Confirm with your passkey to delete your account. This cannot be undone.".localized
+        }
+
+        static var signInMethodUnknown: String {
+            return "Could not check how this account signs in. Check your connection and try again.".localized
+        }
+
+        static var deleteElsewhereMessage: String {
+            return "This account signs in with a passkey. Delete it from the Windscribe app on an iPhone or iPad with iOS 17 or later, or at windscribe.com under My Account.".localized
+        }
+    }
 }
 
 extension TextsAsset {

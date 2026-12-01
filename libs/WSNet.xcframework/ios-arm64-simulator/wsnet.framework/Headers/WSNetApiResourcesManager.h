@@ -40,7 +40,11 @@ NS_ASSUME_NONNULL_BEGIN
 -(NSString*)authTokenResult;
 -(NSString*)amneziawgUnblockParams;
 -(NSString*)amneziawgConfigId;
+-(BOOL)isResidentialDataAvailable;
+-(NSString*)residentialData;
 -(void)setUpdateIntervals:(int)sessionInDisconnectedStateMs sessionInConnectedStateMs:(int)sessionInConnectedStateMs locationsMs:(int)locationsMs staticIpsMs:(int)staticIpsMs serverConfigsAndCredentialsMs:(int)serverConfigsAndCredentialsMs portMapMs:(int)portMapMs notificationsMs:(int)notificationsMs checkUpdateMs:(int)checkUpdateMs amneziawgUnblockParamsMs:(int)amneziawgUnblockParamsMs;
+-(void)loginWithPasskey:(NSString*)credentialJson challengeId:(NSString*)challengeId secureToken:(NSString*)secureToken captchaSolution:(NSString*)captchaSolution captchaTrailX:(NSArray<NSNumber*>*)captchaTrailX captchaTrailY:(NSArray<NSNumber*>*)captchaTrailY;
+-(void)signupWithPasskey:(NSString*)credentialJson challengeId:(NSString*)challengeId referringUsername:(NSString*)referringUsername email:(NSString*)email voucherCode:(NSString*)voucherCode secureToken:(NSString*)secureToken captchaSolution:(NSString*)captchaSolution captchaTrailX:(NSArray<NSNumber*>*)captchaTrailX captchaTrailY:(NSArray<NSNumber*>*)captchaTrailY;
 
 @end
 

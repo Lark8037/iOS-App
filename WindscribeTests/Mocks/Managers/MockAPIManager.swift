@@ -76,6 +76,36 @@ class MockAPIManager: APIManager {
     var lastVerifiedAppleData: String?
     var lastVerifiedAppleSIG: String?
 
+    // Passkey tracking
+    var mockAuthTokenResponse: AuthTokenResponse?
+    var mockPasskeyLoginOptions: PasskeyLoginOptions?
+    var mockPasskeyRegisterOptions: PasskeyRegisterOptions?
+    var mockPasskeyList: PasskeyList?
+    /// Thrown by the calls that submit or change a passkey (login, signup, add, delete, reauth).
+    var passkeyError: Error?
+    /// Thrown by `passkeyAddOptions` (a wrong current password is 605).
+    var passkeyAddOptionsError: Error?
+    var cancelAccountSucceeds = false
+    var lastCancelAccountPassword: String?
+    /// Thrown first, one per call, by the passkey login and signup calls.
+    var passkeyErrorQueue: [Error] = []
+    /// Returned first, one per call, by the auth-token calls.
+    var authTokenResponseQueue: [AuthTokenResponse] = []
+    /// Names of the auth-token and passkey calls, in the order they were made.
+    var passkeyCalls: [String] = []
+    var signupCalled = false
+    var lastPasskeyRegisterUsername: String?
+    var lastPasskeyAddPassword: String?
+    var lastPasskeyCredentialJson: String?
+    var lastPasskeyChallengeId: String?
+    var lastPasskeySecureToken: String?
+    var lastPasskeyCaptchaSolution: String?
+    var lastPasskeySignupReferringUsername: String?
+    var lastPasskeySignupEmail: String?
+    var lastPasskeySignupVoucherCode: String?
+    var lastAddedPasskeyName: String?
+    var lastDeletedPasskeyId: Int?
+
     func reset() {
         shouldThrowError = false
         customError = Errors.notDefined
@@ -120,6 +150,29 @@ class MockAPIManager: APIManager {
         lastVerifiedAppleID = nil
         lastVerifiedAppleData = nil
         lastVerifiedAppleSIG = nil
+        mockAuthTokenResponse = nil
+        mockPasskeyLoginOptions = nil
+        mockPasskeyRegisterOptions = nil
+        mockPasskeyList = nil
+        passkeyError = nil
+        passkeyAddOptionsError = nil
+        cancelAccountSucceeds = false
+        lastCancelAccountPassword = nil
+        passkeyErrorQueue = []
+        authTokenResponseQueue = []
+        passkeyCalls = []
+        signupCalled = false
+        lastPasskeyRegisterUsername = nil
+        lastPasskeyAddPassword = nil
+        lastPasskeyCredentialJson = nil
+        lastPasskeyChallengeId = nil
+        lastPasskeySecureToken = nil
+        lastPasskeyCaptchaSolution = nil
+        lastPasskeySignupReferringUsername = nil
+        lastPasskeySignupEmail = nil
+        lastPasskeySignupVoucherCode = nil
+        lastAddedPasskeyName = nil
+        lastDeletedPasskeyId = nil
     }
 
     // MARK: - ShakeForData Methods (Implemented)
@@ -209,6 +262,7 @@ class MockAPIManager: APIManager {
     }
 
     func signup(username: String, password: String, referringUsername: String, email: String, voucherCode: String, secureToken: String, captchaSolution: String, captchaTrailX: [CGFloat], captchaTrailY: [CGFloat]) async throws -> SessionModel {
+        signupCalled = true
         if shouldThrowError {
             throw customError
         }
@@ -228,6 +282,9 @@ class MockAPIManager: APIManager {
         authTokenLoginCalled = true
         lastAuthTokenUsername = username
         if shouldThrowError { throw customError }
+        passkeyCalls.append("authTokenLogin")
+        if !authTokenResponseQueue.isEmpty { return authTokenResponseQueue.removeFirst() }
+        if let mockAuthTokenResponse { return mockAuthTokenResponse }
         throw Errors.notDefined
     }
 
@@ -235,6 +292,9 @@ class MockAPIManager: APIManager {
         authTokenSignupCalled = true
         lastAuthTokenUsername = username
         if shouldThrowError { throw customError }
+        passkeyCalls.append("authTokenSignup")
+        if !authTokenResponseQueue.isEmpty { return authTokenResponseQueue.removeFirst() }
+        if let mockAuthTokenResponse { return mockAuthTokenResponse }
         throw Errors.notDefined
     }
 
@@ -285,6 +345,8 @@ class MockAPIManager: APIManager {
     }
 
     func cancelAccount(password: String) async throws -> APIMessage {
+        lastCancelAccountPassword = password
+        if cancelAccountSucceeds { return APIMessage(message: "", success: true) }
         throw Errors.notDefined
     }
 
@@ -298,6 +360,91 @@ class MockAPIManager: APIManager {
 
     func claimVoucherCode(code: String) async throws -> ClaimVoucherCodeResponse {
         throw Errors.notDefined
+    }
+
+    // MARK: - Passkey Methods
+
+    func passkeyLoginOptions() async throws -> PasskeyLoginOptions {
+        passkeyCalls.append("passkeyLoginOptions")
+        if shouldThrowError { throw customError }
+        guard let options = mockPasskeyLoginOptions else { throw Errors.notDefined }
+        return options
+    }
+
+    func passkeyRegisterOptions(username: String) async throws -> PasskeyRegisterOptions {
+        passkeyCalls.append("passkeyRegisterOptions")
+        lastPasskeyRegisterUsername = username
+        if shouldThrowError { throw customError }
+        guard let options = mockPasskeyRegisterOptions else { throw Errors.notDefined }
+        return options
+    }
+
+    func loginWithPasskey(credentialJson: String, challengeId: String, secureToken: String, captchaSolution: String, captchaTrailX: [CGFloat], captchaTrailY: [CGFloat]) async throws -> SessionModel {
+        passkeyCalls.append("loginWithPasskey")
+        lastPasskeyCredentialJson = credentialJson
+        lastPasskeyChallengeId = challengeId
+        lastPasskeySecureToken = secureToken
+        lastPasskeyCaptchaSolution = captchaSolution
+        if !passkeyErrorQueue.isEmpty { throw passkeyErrorQueue.removeFirst() }
+        if let passkeyError { throw passkeyError }
+        guard let session = mockSession else { throw Errors.notDefined }
+        return session
+    }
+
+    func signupWithPasskey(credentialJson: String, challengeId: String, referringUsername: String, email: String, voucherCode: String, secureToken: String, captchaSolution: String, captchaTrailX: [CGFloat], captchaTrailY: [CGFloat]) async throws -> SessionModel {
+        passkeyCalls.append("signupWithPasskey")
+        lastPasskeyCredentialJson = credentialJson
+        lastPasskeyChallengeId = challengeId
+        lastPasskeySecureToken = secureToken
+        lastPasskeyCaptchaSolution = captchaSolution
+        lastPasskeySignupReferringUsername = referringUsername
+        lastPasskeySignupEmail = email
+        lastPasskeySignupVoucherCode = voucherCode
+        if !passkeyErrorQueue.isEmpty { throw passkeyErrorQueue.removeFirst() }
+        if let passkeyError { throw passkeyError }
+        guard let session = mockSession else { throw Errors.notDefined }
+        return session
+    }
+
+    func getPasskeys() async throws -> PasskeyList {
+        passkeyCalls.append("getPasskeys")
+        if shouldThrowError { throw customError }
+        guard let list = mockPasskeyList else { throw Errors.notDefined }
+        return list
+    }
+
+    func passkeyAddOptions(currentPassword: String) async throws -> PasskeyRegisterOptions {
+        passkeyCalls.append("passkeyAddOptions")
+        lastPasskeyAddPassword = currentPassword
+        if let passkeyAddOptionsError { throw passkeyAddOptionsError }
+        if shouldThrowError { throw customError }
+        guard let options = mockPasskeyRegisterOptions else { throw Errors.notDefined }
+        return options
+    }
+
+    func addPasskey(credentialJson: String, challengeId: String, name: String) async throws -> APIMessage {
+        passkeyCalls.append("addPasskey")
+        lastPasskeyCredentialJson = credentialJson
+        lastPasskeyChallengeId = challengeId
+        lastAddedPasskeyName = name
+        if let passkeyError { throw passkeyError }
+        return APIMessage(message: "", success: true)
+    }
+
+    func deletePasskey(id: Int) async throws -> APIMessage {
+        passkeyCalls.append("deletePasskey")
+        lastDeletedPasskeyId = id
+        if let passkeyError { throw passkeyError }
+        return APIMessage(message: "", success: true)
+    }
+
+    func passkeyReauth(credentialJson: String, challengeId: String) async throws -> PasskeyReauthToken {
+        passkeyCalls.append("passkeyReauth")
+        lastPasskeyCredentialJson = credentialJson
+        lastPasskeyChallengeId = challengeId
+        if let passkeyError { throw passkeyError }
+        let json = #"{"data":{"reauth_token":"reauth-token"}}"#
+        return try JSONDecoder().decode(PasskeyReauthToken.self, from: Data(json.utf8))
     }
 
     // MARK: - VPN Methods

@@ -18,6 +18,9 @@ NS_ASSUME_NONNULL_BEGIN
 -(WSNetCancelableCallback*)rotateIp:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)checkIp:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)pinIp:(NSString*)ip callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)setRedirects:(NSString*)allTag domains:(NSArray<NSString*>*)domains tags:(NSArray<NSString*>*)tags callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)clearRedirects:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)redirectTags:(void(^)(int, NSString*))callback;
 
 @end
 
