@@ -208,6 +208,7 @@ All five share the `group.com.windscribe.vpn` App Group for IPC via `UserDefault
 - **Force-unwraps after nil checks are acceptable.** Don't over-guard.
 - **Avoid SwiftUI `Group`** — use `@ViewBuilder` or the appropriate stack instead. The project is on Swift 5.9+, so there is no 10-view `@ViewBuilder` limit to worry about.
 - **Place new constants at the end of their group**, not in the middle — keeps diffs clean.
+- **New files use the standard Xcode header with `Created by Claude Agent on <date>.`** Agents write nearly all the code and the repo owner holds responsibility, so no person's name goes in new headers. Don't rewrite existing headers.
 - **SwiftLint** is authoritative; see `.swiftlint.yml` for the enabled ruleset. Don't disable rules without a review.
 - **Release cadence is deliberate.** A migration or gated change must work on the first try in production — build runtime safety nets, don't rely on a quick follow-up release.
 
@@ -267,6 +268,8 @@ The app is moving to an iOS 18 floor with a full UI rebuild. **When you write ne
 **When editing legacy code:** match the surrounding style. Don't rewrite a UIKit controller to SwiftUI mid-feature unless that rewrite *is* the task.
 
 ## Agent workflow rules
+
+Claude Code also loads the repo's skills from `.claude/skills/`: `windscribe-neo-architecture` (where logic belongs, style, MR etiquette, self-review checklist), `ws-client-iosapp` (repo knowledge with `references/`) and `xcode-project-file-edits` (`project.pbxproj` without Xcode). They add detail to this file; when they disagree, this file and `docs/` win.
 
 - For UI tasks, **focus on View/ViewModel**. Skip API/wsnet exploration unless the task explicitly involves it.
 - For SwiftUI errors, **research before fixing** — don't guess. The project uses modern Swift with no `@ViewBuilder` view-count limit.
