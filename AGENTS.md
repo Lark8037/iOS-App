@@ -78,7 +78,7 @@ iosapp/
 ├── HeaderPath/scapix/               # C++/Swift interop headers (scapix)
 ├── amz-wg-windscribe.patch          # Patch applied to the amneziawg package
 ├── fastlane/                        # lane definitions (lint, test, iOSBuild, iOSTestFlight, …)
-├── .gitlab-ci.yml                   # GitLab runners (arm64, Xcode 26.3)
+├── .gitlab-ci.yml                   # GitLab runners (arm64; Xcode version in XCODE_VERSION)
 └── .swiftlint.yml
 ```
 
@@ -89,9 +89,55 @@ Build and test through Xcode or `xcodebuild` / `fastlane`. If you are running un
 - `Windscribe-Debug` — main iOS scheme for development
 - `Windscribe-Staging` / `Windscribe-Release` — staging/prod configurations
 - `WindscribeTV-Debug` / `-Staging` / `-Release` — tvOS
-- `WindscribeTests` — unit tests (CI runs on `iPhone 16 Pro`)
+- `WindscribeTests` — unit tests (CI's Xcode is `XCODE_VERSION` in `.gitlab-ci.yml`, its simulator `TEST_SIMULATOR_OS_VERSION` in `fastlane/Fastfile`)
 
 Signing lives in `Windscribe/Environments/Config.xcconfig`. Don't commit personal signing values — override locally.
+
+From the command line, agents use `scripts/xc.sh`: arm64 only, one DerivedData per checkout, one simulator, no parallel testing, a result bundle and a failure summary.
+
+```sh
+scripts/xc.sh build                                   # Windscribe-Debug; any scheme as an argument
+scripts/xc.sh build WindscribeTV-Debug
+scripts/xc.sh test --only WindscribeTests/AboutTests  # repeat --only; --timeout <s>, --simulator <udid>
+```
+
+A test that fails locally but passes in CI is often the simulator runtime: CI runs the iOS version in `fastlane/Fastfile`, so install that runtime before chasing it.
+
+### Agent hooks
+
+`.claude/settings.json` installs Claude Code hooks (scripts in `scripts/agent-hooks/`) that turn rules in this file into hard stops:
+
+- `xcodebuild test` without `-parallel-testing-enabled NO` is blocked.
+- Booting a simulator is blocked while the machine's limit is booted (`WS_AGENT_MAX_SIMULATORS`, see Per-machine setup).
+- `git push` to `main`, `neo-*` or `release-*` is blocked; those change through merge requests.
+- Merging or approving merge requests through `glab` is blocked: that is the reviewer's call.
+- After an edit to `project.pbxproj`, `scripts/pbx_audit.py` reports any missing file, duplicate membership or dangling ID the edit added.
+
+#### Per-machine setup
+
+Harness settings split in two. Rules that hold for everyone go in committed files (`.claude/settings.json`, the hook scripts, this file). Anything that depends on a machine or a person (RAM, paths, preferred simulator) goes in `.claude/settings.local.json`, which is gitignored and per checkout, as an `env` entry the scripts read. Format, from `.claude/settings.local.json.example`:
+
+```json
+{
+  "env": {
+    "WS_AGENT_MAX_SIMULATORS": "3"
+  }
+}
+```
+
+| Key | Required | What it is | Default |
+| --- | --- | --- | --- |
+| `WS_AGENT_MAX_SIMULATORS` | yes | Most simulators booted at once. About one per 6 GB of RAM, at most 4 (an 18 GB Mac: 3) | 3 |
+| `WS_DERIVED_DATA` | no | DerivedData for `scripts/xc.sh` | `~/Library/Developer/Xcode/DerivedData/agent-<checkout>` |
+| `WS_SIMULATOR_NAME` | no | Simulator model `scripts/xc.sh` picks | `iPhone 17 Pro`, else any iPhone |
+
+Values are strings. At session start, `scripts/agent-hooks/check-machine-setup.sh` compares the file with `scripts/agent-hooks/machine-settings.tsv`. For each required key that's missing, it suggests a value for this machine; the agent asks the user to confirm or change it, then writes it into the file, keeping any keys already there.
+
+**Adding a machine-specific setting:** give it a `WS_` env key with a safe default in the script that reads it, add a row to `machine-settings.tsv` (required or not, plus a command that suggests a value), add it to the table above and, if required, to `.claude/settings.local.json.example`. Never commit a machine's own value.
+
+Claude Code asks once per checkout to trust these hooks. Other agents don't run them, so the rules above still apply to them as written. GitLab's protected branches remain the real enforcement for pushes.
+
+For GitLab, `scripts/gl api …` is `glab api` with retries on 429 and 5xx, and `scripts/gl close-issue <iid> <comment>` comments and closes. MRs into `neo-5.0` don't close their issues (GitLab only does that on `main`): close them when the MR merges.
 
 ### Versioning
 
