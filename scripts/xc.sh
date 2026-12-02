@@ -49,12 +49,16 @@ run() {
     local pid=$! expired="$log.expired"
     rm -f "$expired"
     if [ "$timeout" -gt 0 ]; then
-        ( sleep "$timeout" && kill -TERM "$pid" 2>/dev/null && touch "$expired" ) &
+        # The watchdog's output is detached, so its sleep doesn't hold a caller's pipe (`xc.sh … | tail`) open.
+        ( sleep "$timeout" && kill -TERM "$pid" 2>/dev/null && touch "$expired" ) >/dev/null 2>&1 &
         local watchdog=$!
     fi
     local status=0
     wait "$pid" || status=$?
-    [ "$timeout" -gt 0 ] && kill "$watchdog" 2>/dev/null || true
+    if [ "$timeout" -gt 0 ]; then
+        pkill -P "$watchdog" sleep 2>/dev/null || true
+        kill "$watchdog" 2>/dev/null || true
+    fi
     if [ -e "$expired" ]; then
         rm -f "$expired"
         echo "Stopped after ${timeout}s (--timeout)."
