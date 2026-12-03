@@ -130,6 +130,7 @@ class MockAPIManager: APIManager {
         mockServerList = nil
         mockLocationList = nil
         getIpCalled = false
+        getIpWillReturn = nil
         getIpUsedTunnelTest = nil
         mockIpAddress = nil
         wgUnlockParamsCalled = false
@@ -662,10 +663,13 @@ class MockAPIManager: APIManager {
     var getIpCalled = false
     var getIpUsedTunnelTest: Bool?
     var mockIpAddress: String?
+    /// Runs before `getIp` answers, so a test can change state while the request is in flight.
+    var getIpWillReturn: ((Bool) async -> Void)?
 
     func getIp(useTunnelTest: Bool = false) async throws -> String {
         getIpCalled = true
         getIpUsedTunnelTest = useTunnelTest
+        await getIpWillReturn?(useTunnelTest)
 
         if shouldThrowError {
             throw customError

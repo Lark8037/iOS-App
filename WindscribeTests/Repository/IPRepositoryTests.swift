@@ -425,6 +425,26 @@ class IPRepositoryTests: XCTestCase {
         }
     }
 
+    func testTunnelTestKeepsAnIPPublishedWhileItRan() async throws {
+        mockPreferences.mockCurrentIpAddress = "149.34.248.10"
+        repository = mockContainer.resolve(IPRepository.self)!
+        mockAPIManager.mockIpAddress = "149.34.248.10"
+        // A /myip refresh publishes the real exit IP while the tunnel test is still waiting for its answer.
+        mockAPIManager.getIpWillReturn = { [weak self] _ in
+            guard let self else { return }
+            mockAPIManager.getIpWillReturn = nil
+            mockPreferences.saveCurrentIpAddress(ip: "149.34.248.20")
+            await waitUntilShown("149.34.248.20")
+        }
+
+        try await repository.getIp(useTunnelTest: true)
+        await drainMainQueue()
+
+        await MainActor.run {
+            XCTAssertEqual(repository.ipState.value, .available("149.34.248.20"))
+        }
+    }
+
     // MARK: Tunnel Test Against The Untunnelled IP
 
     func testTunnelTestReturningTheUntunnelledIPFails() async throws {
@@ -516,6 +536,21 @@ class IPRepositoryTests: XCTestCase {
         mockPreferences.mockIsCustomConfigSelected = true
         setVPNStatus(.connected)
         try await repository.getIp(useTunnelTest: true)
+    }
+
+    // State updates hop to the main queue; this returns once the ones already queued have run.
+    private func drainMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+
+    private func waitUntilShown(_ ip: String) async {
+        var hops = 0
+        while hops < 200, await MainActor.run(body: { repository.ipState.value != .available(ip) }) {
+            await drainMainQueue()
+            hops += 1
+        }
     }
 
     private func setVPNStatus(_ status: NEVPNStatus) {

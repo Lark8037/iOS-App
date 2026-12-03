@@ -133,6 +133,31 @@ struct LifecycleManagerTests {
         ipRepository.failPendingTest()
     }
 
+    @Test("A passed test refreshes the shown IP, since the exit IP may have changed while away")
+    func passedTestRefreshesShownIP() async throws {
+        sut.appEnteredForeground()
+        let task = try #require(sut.testTask)
+        await ipRepository.waitForTunnelTests(1)
+
+        ipRepository.passPendingTest()
+        _ = await task.result
+
+        #expect(ipRepository.refreshCount == 1)
+    }
+
+    @Test("A failed test doesn't refresh the shown IP")
+    func failedTestDoesNotRefresh() async throws {
+        sut.appEnteredForeground()
+        let task = try #require(sut.testTask)
+        await ipRepository.waitForTunnelTests(1)
+
+        vpnStateRepository.mockStatus = .disconnected
+        ipRepository.failPendingTest()
+        _ = await task.result
+
+        #expect(ipRepository.refreshCount == 0)
+    }
+
     @Test("A cold launch tests a connected tunnel once the VPN state loads")
     func coldLaunchTestsOnceStateLoads() async throws {
         vpnStateRepository.vpnInfo.send(nil)
@@ -203,9 +228,12 @@ private final class SuspendedTunnelTestIPRepository: IPRepository {
     let ipState = CurrentValueSubject<IPState?, Never>(nil)
     let currentIp = CurrentValueSubject<String?, Never>(nil)
     private(set) var tunnelTestCount = 0
+    private(set) var refreshCount = 0
     private var pending: CheckedContinuation<Void, Error>?
 
-    nonisolated func getIp() async throws {}
+    nonisolated func getIp() async throws {
+        await MainActor.run { refreshCount += 1 }
+    }
 
     nonisolated func getIp(useTunnelTest: Bool) async throws {
         try await suspendTunnelTest()
@@ -215,6 +243,11 @@ private final class SuspendedTunnelTestIPRepository: IPRepository {
         while tunnelTestCount < count || pending == nil {
             await Task.yield()
         }
+    }
+
+    func passPendingTest() {
+        pending?.resume()
+        pending = nil
     }
 
     func failPendingTest() {

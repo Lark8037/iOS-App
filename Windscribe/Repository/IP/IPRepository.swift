@@ -125,9 +125,7 @@ class IPRepositoryImpl: IPRepository {
                     logger.logE("IPRepositoryImpl", "Tunnel test saw the IP from before connecting: \(ipAddress.redactedIP)")
                     throw IPRepositoryError.tunnelNotUsed
                 }
-                await MainActor.run {
-                    updateState(lastState)
-                }
+                restoreState(lastState)
                 return
             }
             if !wasObserved {
@@ -145,9 +143,7 @@ class IPRepositoryImpl: IPRepository {
             currentIp.send(ipAddress)
             preferences.saveCurrentIpAddress(ip: ipAddress)
         } catch {
-            await MainActor.run {
-                updateState(lastState)
-            }
+            restoreState(lastState)
             throw error
         }
     }
@@ -171,6 +167,15 @@ class IPRepositoryImpl: IPRepository {
     private func updateState(_ ipState: IPState?) {
         DispatchQueue.main.async {
             self.ipState.send(ipState)
+        }
+    }
+
+    // Undoes the `.updating` a fetch showed. An IP published by another fetch in the meantime (a `/myip` that
+    // finished first) is newer than `lastState`, so it stays.
+    private func restoreState(_ lastState: IPState?) {
+        DispatchQueue.main.async {
+            guard self.ipState.value == .updating else { return }
+            self.ipState.send(lastState)
         }
     }
 }
