@@ -695,37 +695,30 @@ them; a reboot clears everything.
 
 #### Failing exactly one protocol
 
-Ports overlap between protocols (443 is in almost every list, and WStunnel seems to have only 443), so
-blocking a port can fail more than one protocol. Two approaches, in order of preference:
+Ports overlap between protocols (443 is in almost every list), but the **server address** doesn't. A datacenter
+server has three addresses (`ip`, `ip2`, `ip3` in the server list), and each protocol connects to one of them over one
+transport (`ConfigurationsManager+config.swift`; the port map's `use` field says the same):
 
-1. **A port only that protocol uses.** Read each protocol's port list from the port map (Preferences
-   → Connection → Manual → Protocol → Port shows it; the debug log has the fetched map). Pick, per
-   protocol, a port no other protocol lists. In the test, set Manual mode with that protocol and
-   port (or make it the network's preferred protocol, for failover runs), force the server with
-   `ws-force-node`, and block that transport and port toward the server: in table `inet ws_test`, a
-   chain hooked at `forward` (don't name it `fwd`, that's an nft keyword) with
-   `ip saddr <device> ip daddr <server> udp dport <port> drop` (or `tcp dport`). Only that protocol
-   fails; the others connect on their own ports.
-2. **Where no unique port exists** (WStunnel, and any protocol whose list is all shared ports):
-   block by transport, port and server, and accept that every protocol on that combination fails
-   with it. TCP 443 to the server fails TCP, Stealth and WStunnel together, so check WStunnel's own
-   failure by keeping the other two on their unique ports. Make sure the API isn't on the blocked
-   path (block only toward the forced server's IP).
+| Protocol | Transport | Address |
+| --- | --- | --- |
+| WireGuard | UDP | `ip3` |
+| IKEv2 | UDP | `ip` |
+| UDP | UDP | `ip2` |
+| TCP | TCP | `ip2` |
+| Stealth | TCP | `ip3` |
+| WStunnel | TCP | `ip` |
 
-IKEv2 is the easy case: UDP 500 and 4500 belong to it alone.
+No two protocols share a pair, so dropping the device's traffic to that address on that transport, every port, fails
+that protocol and no other, WStunnel included. In the test, force the server with `ws-force-node`, then in table
+`inet ws_block`, a chain hooked at `prerouting` priority `-300` with
+`ip saddr <device> ip daddr <address> meta l4proto <udp|tcp> drop`, then `conntrack -D -s <device> -d <address>`.
+The rule only touches the forced server's address, so API calls to their own hosts stay open.
 
-**To do on the router:** build the table of ports per protocol from the live port map, mark which
-ports are unique, and turn the two approaches into a script per protocol. Until that's done, rows
-needing exactly one protocol to fail use approach 2.
+Static IPs and custom configs connect to other addresses, and WireGuard through a hydra front connects to the front:
+take the address from `conntrack -L -s <device-ip>` while connected instead.
 
-| Protocol | Unique-port approach possible? |
-| --- | --- |
-| WireGuard | Expected yes (to confirm from the port map) |
-| IKEv2 | Yes: UDP 500 / 4500 |
-| UDP | To confirm from the port map |
-| TCP | To confirm from the port map |
-| Stealth | To confirm from the port map |
-| WStunnel | Probably not: 443 only, shared with TCP and Stealth |
+On `neo-5.0`, `scripts/device/router.sh block-protocol <device-ip> <protocol> <node-hostname>` does this, looking the
+address up in a simulator's cached server list (`docs/testing/DEVICE_HARNESS.md` › Network conditions).
 
 ### How to force each outcome
 
