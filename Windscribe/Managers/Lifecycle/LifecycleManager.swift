@@ -286,6 +286,7 @@ class LifecycleManager: LifecycleManagerType {
                 self.logger.logI("LifecycleManager", "Internet connectivity validated for \(connectivity.getNetwork())!")
                 // The exit IP can change while connected, and the tunnel test above doesn't publish it: refresh what Home shows.
                 try? await ipRepository.getIp()
+                await configManager.restorePinIfLost()
             } catch is CancellationError {
                 return
             } catch {

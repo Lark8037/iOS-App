@@ -8,6 +8,7 @@
 
 import Combine
 import Foundation
+import Network
 import NetworkExtension
 import Swinject
 
@@ -508,6 +509,35 @@ extension ConfigurationsManager {
         } else {
             preferences.saveIgnorePinIP(status: false)
         }
+    }
+
+    /// A node drops a pin when it removes a connection that went quiet (a sleeping phone sends no keepalives), and the
+    /// tunnel comes back on a random IP without telling the app. Pins the selected IP again when the shown exit IP no
+    /// longer matches it, then refreshes the shown IP.
+    func restorePinIfLost() async {
+        guard let pinnedIp = Self.lostPin(exitIp: ipRepository.currentIp.value,
+                                          pinnedIp: preferences.getLastSelectedPinnedIp(),
+                                          isCustomConfig: preferences.isCustomConfigSelected(),
+                                          isBridgeReady: bridgeApiRepository.isReady) else {
+            return
+        }
+        logger.logI("ConfigurationsManager", "Exit IP no longer matches the pinned IP \(pinnedIp.redactedIP), pinning again")
+        if await pinIpIfNeeded() != nil {
+            showFailedPinIpTrigger.send()
+            return
+        }
+        try? await ipRepository.getIp()
+    }
+
+    /// The pinned IP to restore, or nil when the pin holds or can't be checked. Only IPv4 exits are compared: pins
+    /// are IPv4, and an IPv6 exit would never match.
+    static func lostPin(exitIp: String?, pinnedIp: String?, isCustomConfig: Bool, isBridgeReady: Bool) -> String? {
+        guard !isCustomConfig, isBridgeReady,
+              let pinnedIp, let exitIp, IPv4Address(exitIp) != nil,
+              exitIp != pinnedIp else {
+            return nil
+        }
+        return pinnedIp
     }
 
     /// Pin IP if there is one selected. Returns error on failure, nil otherwise.

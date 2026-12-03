@@ -1692,6 +1692,7 @@
 		654A373CBF2440319F95895C /* WSNetTunnelTestRunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09F72EF589044F43B2AB2BB1 /* WSNetTunnelTestRunnerTests.swift */; };
 		306A8980D06D4091A97FBBC6 /* MyIP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5592B7D2B38838500F2F110 /* MyIP.swift */; };
 		015D3AC6A5B441359DEC6A86 /* MyIP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5592B7D2B38838500F2F110 /* MyIP.swift */; };
+		CDA1357A2FF8000000000002 /* PinRestoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA1357A2FF8000000000001 /* PinRestoreTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -2919,6 +2920,7 @@
 		686EC0E743C36AA044477158 /* JSONLogExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONLogExporter.swift; sourceTree = "<group>"; };
 		C042FADA09E44259B59E1262 /* WSNetTunnelTestRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WSNetTunnelTestRunner.swift; sourceTree = "<group>"; };
 		09F72EF589044F43B2AB2BB1 /* WSNetTunnelTestRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WSNetTunnelTestRunnerTests.swift; sourceTree = "<group>"; };
+		CDA1357A2FF8000000000001 /* PinRestoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinRestoreTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -5538,6 +5540,7 @@
 		F40419432D8232190005EF97 /* Managers */ = {
 			isa = PBXGroup;
 			children = (
+				CDA1357A2FF8000000000001 /* PinRestoreTests.swift */,
 				F465A6362D5D37EF00579B5F /* AppReviewManagerTests.swift */,
 				D11900012FF0000000000001 /* ConfigurationsManagerConnectTests.swift */,
 				15625C413CA2FCD2E48251A8 /* ConfigurationsManagerLogProtocolTests.swift */,
@@ -8897,6 +8900,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CDA1357A2FF8000000000002 /* PinRestoreTests.swift in Sources */,
 				92B7B5C82F92E389006B69DF /* PortMapRecordTests.swift in Sources */,
 				1EFFD0532E9FD8D4005603FB /* AdvanceRepositoryTests.swift in Sources */,
 				1EE640C42F686D5000C7FB29 /* Session+Equatable.swift in Sources */,
