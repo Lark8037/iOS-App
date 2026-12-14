@@ -18,12 +18,14 @@ class MockWireguardAPIManager: WireguardAPIManager {
     var shouldThrowError = false
     var shouldThrowLimitExceeded = false
     var customError: Error?
+    var onWgConfigInit: (() -> Void)?
 
     func wgConfigInit(clientPublicKey: String, deleteOldestKey: Bool) async throws -> DynamicWireGuardConfig {
         wgConfigInitCalled = true
         wgConfigInitCallCount += 1
         lastClientPublicKey = clientPublicKey
         lastDeleteOldestKey = deleteOldestKey
+        onWgConfigInit?()
 
         if shouldThrowLimitExceeded && wgConfigInitCallCount == 1 {
             throw Errors.wgLimitExceeded
@@ -54,5 +56,6 @@ class MockWireguardAPIManager: WireguardAPIManager {
         shouldThrowError = false
         shouldThrowLimitExceeded = false
         customError = nil
+        onWgConfigInit = nil
     }
 }

@@ -11,6 +11,14 @@ import Realm
 import RealmSwift
 
 extension LocalDatabaseImpl {
+    // An old object only has the properties of the schema version it was stored with. Reading one it never had
+    // raises an Objective-C exception that `try` can't catch, so every launch would crash until a reinstall. Always
+    // read old values through this.
+    private static func oldValue(_ property: String, of object: MigrationObject?) -> Any? {
+        guard let object, object.objectSchema.properties.contains(where: { $0.name == property }) else { return nil }
+        return object[property]
+    }
+
     // MARK: migration
     func migrate() {
         var configuration = Realm.Configuration(
@@ -47,7 +55,9 @@ extension LocalDatabaseImpl {
                 }
                 if oldSchemaVersion < 5 {
                     migration.enumerateObjects(ofType: ReadNotice.className()) { oldObject, newObject in
-                        newObject?["id"] = oldObject?["id"]
+                        if let id = Self.oldValue("id", of: oldObject) as? Int {
+                            newObject?["id"] = id
+                        }
                     }
                 }
                 if oldSchemaVersion < 6 {
@@ -205,9 +215,10 @@ extension LocalDatabaseImpl {
                 }
                 if oldSchemaVersion < 52 {
                     migration.enumerateObjects(ofType: BestLocation.className()) { oldObject, _ in
-                        if let groupId = oldObject?["groupId"] as? String {
+                        let groupId = Self.oldValue("groupId", of: oldObject)
+                        if let groupId = groupId as? String {
                             self.preferences.saveBestLocation(with: groupId)
-                        } else if let groupId = oldObject?["groupId"] as? Int {
+                        } else if let groupId = groupId as? Int {
                             self.preferences.saveBestLocation(with: String(groupId))
                         }
                     }
@@ -224,14 +235,14 @@ extension LocalDatabaseImpl {
                     var favSet = Set<String>()
                     // Will try to see if FavNodes were already migrated to Favourites
                     migration.enumerateObjects(ofType: Favourite.className()) { oldObject, _ in
-                        guard let id = oldObject?["id"] as? String else { return }
+                        guard let id = Self.oldValue("id", of: oldObject) as? String else { return }
                         favSet.insert(id)
                     }
                     if favSet.count == 0 {
                         // Due to a previous migration error FavNodes were not migrated to Favourites
                         // We need to do it now
                         migration.enumerateObjects(ofType: FavNode.className()) { oldObject, _ in
-                            guard let id = oldObject?["groupId"] as? String else { return }
+                            guard let id = Self.oldValue("groupId", of: oldObject) as? String else { return }
                             if !favSet.contains(id) {
                                 favSet.insert(id)
                                 migration.create(Favourite.className(), value: ["id": id])

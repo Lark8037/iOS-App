@@ -254,7 +254,7 @@ class LoginViewModelImpl: LoginViewModel {
 
         Task {
             // Store authenticated session
-            await sessionManager.updateFrom(session: session)
+            await sessionManager.completeAuthentication(session: session, mode: .credentials)
             await sessionManager.updateAfterLoginIn()
 
             // Log the success with the username

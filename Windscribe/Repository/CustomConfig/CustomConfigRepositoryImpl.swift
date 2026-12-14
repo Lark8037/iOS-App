@@ -293,4 +293,8 @@ class CustomConfigRepositoryImpl: CustomConfigRepository {
         realmModel.password = ""
         localDatabase.saveCustomConfig(customConfig: realmModel)
     }
+
+    func requiresCredentials(_ customConfig: CustomConfigModel) -> Bool {
+        customConfig.authRequired && (customConfig.username.isEmpty || customConfig.password.isEmpty)
+    }
 }

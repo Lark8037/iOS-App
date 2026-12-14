@@ -12,8 +12,23 @@ import RealmSwift
 
 extension VPNManagerImpl {
 
-    @objc func connectionStatusChanged(_: Notification?) {
+    @objc func connectionStatusChanged(_ notification: Notification?) {
+        logStatusNotification(notification)
         vpnStateRepository.connectionStateUpdatedTrigger.send(())
+    }
+
+    /// Records each NEVPNStatusDidChange before the debounce, so logs show whether a status change
+    /// reached the app at all and whether the posting manager is the instance the status lookup reads.
+    private func logStatusNotification(_ notification: Notification?) {
+        guard let connection = notification?.object as? NEVPNConnection else {
+            logger.logI("VPNConfiguration", "Status notification: connection=none")
+            return
+        }
+        let manager = connection.manager
+        let managerName = configManager.getManagerName(from: manager)
+        let isTracked = configManager.managers.contains { $0 === manager }
+        logger.logI("VPNConfiguration",
+                    "Status notification: manager=\(managerName.isEmpty ? "unknown" : managerName) id=\(configManager.managerId(manager)) status=\(connection.status.rawValue) tracked=\(isTracked)")
     }
 
     func configureForConnectionState() {
@@ -25,8 +40,10 @@ extension VPNManagerImpl {
                     if self.vpnStateRepository.configurationState == .initial {
                         self.vpnStateRepository.resetVPNInfoToDisconnected()
                     }
+                    self.reloadUnreadableManagersIfNeeded()
                     return
                 }
+                self.didReloadUnreadableManagers = false
                 self.logger.logI("VPNConfiguration", "Updated connection Info: \(info.description)")
                 self.vpnStateRepository.vpnInfo.send(info)
                 let connectionStatus = info.status
@@ -104,6 +121,30 @@ extension VPNManagerImpl {
             if session.status == 2, !self.locationsManager.isCustomConfigSelected() {
                 self.simpleDisableConnection()
             }
+        }
+    }
+
+    /// An active manager whose configuration can't be read would leave the published status stale until
+    /// relaunch, for example a WireGuard instance loaded before another instance saved a new configuration.
+    /// Reloads the managers once, then retries; the flag resets once connection info is readable again.
+    private func reloadUnreadableManagersIfNeeded() {
+        let activeStates = [NEVPNStatus.connecting, NEVPNStatus.connected, NEVPNStatus.disconnecting]
+        let managers = configManager.managers
+        guard managers.contains(where: { activeStates.contains($0.connection.status) }) else { return }
+        let description = managers.map { manager in
+            let isReadable = configManager.isIKEV2(manager: manager) || configManager.getVPNConnectionInfo(manager: manager) != nil
+            return "\(configManager.getManagerName(from: manager)) id=\(configManager.managerId(manager)) status=\(manager.connection.status.rawValue) enabled=\(manager.isEnabled) readable=\(isReadable)"
+        }.joined(separator: ", ")
+        if didReloadUnreadableManagers {
+            logger.logE("VPNConfiguration", "Connection info still unreadable after reloading managers: [\(description)]")
+            return
+        }
+        didReloadUnreadableManagers = true
+        logger.logE("VPNConfiguration", "Connection info unreadable for an active manager, reloading managers: [\(description)]")
+        Task { @MainActor in
+            await configManager.loadTunnelManagers()
+            await configManager.reloadManagers()
+            configureForConnectionState()
         }
     }
 

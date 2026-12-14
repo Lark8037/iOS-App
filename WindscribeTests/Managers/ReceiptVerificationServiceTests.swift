@@ -95,13 +95,22 @@ struct ReceiptVerificationServiceTests {
         }
     }
 
+    /// Returns once the mock API has been asked to verify a receipt, or after 5 seconds.
+    private func waitUntilVerificationIsInFlight(_ apiManager: MockAPIManager) async {
+        for _ in 0..<1000 where !apiManager.verifyApplePaymentCalled {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
     @Test("verifyReceipt prevents duplicate concurrent calls")
     func verifyReceiptPreventsDuplicates() async throws {
         let (service, apiManager, _, _) = makeService()
 
         // Configure mock with a delay to simulate long-running request
         apiManager.mockAPIMessage = APIMessage(message: "Success", success: true)
-        apiManager.artificialDelayNanoseconds = 200_000_000 // 0.2 seconds
+        // Long enough that the first request is still running when this main-actor test gets its
+        // turn again: other main-actor suites run alongside and can hold it up for a while.
+        apiManager.artificialDelayNanoseconds = 1_000_000_000 // 1 second
 
         let receiptData = makeReceiptData()
 
@@ -110,8 +119,9 @@ struct ReceiptVerificationServiceTests {
             try await service.verifyReceipt(receiptData)
         }
 
-        // Give first task time to register as "in progress"
-        try? await Task.sleep(nanoseconds: 50_000_000) // 0.05 seconds
+        // Wait until the first verification is in flight (its API call has started) rather than
+        // for a fixed time: under load the first task may not have run yet after 0.05 seconds.
+        await waitUntilVerificationIsInFlight(apiManager)
 
         // Try second verification with same transaction ID
         do {
@@ -176,7 +186,9 @@ struct ReceiptVerificationServiceTests {
         let (service, apiManager, _, _) = makeService()
 
         apiManager.mockAPIMessage = APIMessage(message: "Success", success: true)
-        apiManager.artificialDelayNanoseconds = 200_000_000 // 0.2 seconds
+        // Long enough that the first request is still running when this main-actor test gets its
+        // turn again: other main-actor suites run alongside and can hold it up for a while.
+        apiManager.artificialDelayNanoseconds = 1_000_000_000 // 1 second
 
         let receiptData = makeReceiptData(id: "tx1")
 
@@ -185,8 +197,9 @@ struct ReceiptVerificationServiceTests {
             try await service.verifyReceipt(receiptData)
         }
 
-        // Give background task time to register as "in progress"
-        try? await Task.sleep(nanoseconds: 50_000_000) // 0.05 seconds
+        // Wait until the first verification is in flight (its API call has started) rather than
+        // for a fixed time: under load the first task may not have run yet after 0.05 seconds.
+        await waitUntilVerificationIsInFlight(apiManager)
 
         // Try to verify same receipt in batch
         let results = await service.verifyReceipts([receiptData])

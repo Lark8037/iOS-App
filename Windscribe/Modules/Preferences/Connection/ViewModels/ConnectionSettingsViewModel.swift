@@ -234,6 +234,9 @@ class ConnectionSettingsViewModelImpl: PreferencesBaseViewModelImpl, ConnectionS
                     preferences.saveIngressProtocolPreference(value: currentOption)
                 }
             }
+        case .hydraProfile:
+            // Only the iOS 17+ Connection screen lists the hydra profile.
+            break
         }
     }
 

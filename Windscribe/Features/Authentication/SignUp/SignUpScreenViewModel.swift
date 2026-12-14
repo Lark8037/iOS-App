@@ -50,10 +50,16 @@ final class SignUpScreenViewModel {
         }
     }
 
+    /// A passkey replaces the password, so only the username is needed.
+    var isPasskeySignUpEnabled: Bool {
+        username.count >= 3
+    }
+
     // MARK: - Dependencies (injected via init — protocols only)
 
     private let claimGhostAccount: Bool
     private let signUpAuthenticating: any SignUpAuthenticating
+    private let passkeyAuthenticating: any PasskeyAuthenticating
     private let userDataProviding: any UserDataProviding
     private let emergencyConnecting: any EmergencyConnecting
     private let protocolManaging: any ProtocolManaging
@@ -68,12 +74,47 @@ final class SignUpScreenViewModel {
     private var lastUsernameGenerateTime: Date = .distantPast
     private var lastPasswordGenerateTime: Date = .distantPast
     private var isObserving = false
+    private var passkeySignUp: PasskeySignUp?
+    /// A registration the server has not judged yet. A signup refused for its token or captcha
+    /// (708) leaves the passkey challenge unspent, so the passkey is sent again with a new token
+    /// instead of opening a second sheet.
+    private var pendingPasskey: PendingPasskey?
+    /// New tokens fetched after a 708 since the user tapped a passkey button.
+    private var passkeyTokenRefreshes = 0
+
+    private struct PendingPasskey {
+        let credentialJson: String
+        let challengeId: String
+    }
+
+    private enum PasskeyToken {
+        /// A token is ready and needs no captcha.
+        case ready
+        /// A captcha is on screen; the flow continues from `submitCaptcha`.
+        case captchaShown
+        /// The token could not be fetched; the error is on screen.
+        case failed
+    }
+
+    /// The auth token lives 60 seconds, less than a slow passkey sheet.
+    private static let maxPasskeyTokenRefreshes = 2
+
+    /// The running passkey sign-up, from the token request to routing.
+    private(set) var passkeyTask: Task<Void, Never>?
+
+    private enum PasskeySignUp {
+        /// The username the user chose, with the optional email, voucher and referral.
+        case named
+        /// No username: the server generates one, as for a hashed account.
+        case anonymous
+    }
 
     // MARK: - Init
 
     init(
         claimGhostAccount: Bool,
         signUpAuthenticating: any SignUpAuthenticating,
+        passkeyAuthenticating: any PasskeyAuthenticating,
         userDataProviding: any UserDataProviding,
         emergencyConnecting: any EmergencyConnecting,
         protocolManaging: any ProtocolManaging,
@@ -83,6 +124,7 @@ final class SignUpScreenViewModel {
     ) {
         self.claimGhostAccount = claimGhostAccount
         self.signUpAuthenticating = signUpAuthenticating
+        self.passkeyAuthenticating = passkeyAuthenticating
         self.userDataProviding = userDataProviding
         self.emergencyConnecting = emergencyConnecting
         self.protocolManaging = protocolManaging
@@ -112,6 +154,9 @@ final class SignUpScreenViewModel {
     }
 
     func continueButtonTapped(ignoreEmailCheck: Bool) {
+        passkeySignUp = nil
+        pendingPasskey = nil
+
         if selectedTab == .hashed {
             signUpWithHash()
             return
@@ -188,6 +233,18 @@ final class SignUpScreenViewModel {
         let solution = "\(Int(captchaSolution))"
         logger.logI("SignUpViewModel", "Submitting captcha solution with offset \(solution)")
 
+        if let passkeySignUp {
+            passkeyTask = Task {
+                await registerAndSignUpWithPasskey(
+                    passkeySignUp,
+                    captchaSolution: solution,
+                    captchaTrailX: trailX,
+                    captchaTrailY: trailY
+                )
+            }
+            return
+        }
+
         if selectedTab == .hashed {
             signUpWithCredentials(
                 username: accountHash,
@@ -241,6 +298,10 @@ final class SignUpScreenViewModel {
             return false
         }
 
+        return validateEmail(ignoreEmailCheck: ignoreEmailCheck)
+    }
+
+    private func validateEmail(ignoreEmailCheck: Bool) -> Bool {
         if !email.isEmpty && !isEmailValid(email) {
             showLoadingView = false
             failedState = .email(TextsAsset.emailValidationError)
@@ -455,6 +516,8 @@ final class SignUpScreenViewModel {
             showRestrictiveNetworkModal = true
         case let Errors.apiError(e):
             failedState = .api(e.errorMessage ?? "")
+        case is PasskeyError:
+            failedState = .api(TextsAsset.Passkey.requestFailed)
         default:
             if let error = error as? Errors {
                 failedState = .network(error.description)
@@ -475,5 +538,160 @@ final class SignUpScreenViewModel {
     private func isUsernameValid(_ username: String) -> Bool {
         let charset = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_")).inverted
         return !username.isEmpty && username.rangeOfCharacter(from: charset) == nil && username.count > 2
+    }
+}
+
+// MARK: - Passkey sign-up
+
+@available(iOS 17.0, *)
+extension SignUpScreenViewModel {
+    /// Signs up with the chosen username and a passkey in place of a password.
+    func passkeySignUpTapped(ignoreEmailCheck: Bool) {
+        // Set before validating: the email warning continues into this flow.
+        passkeySignUp = .named
+        guard validateUsernameAndEmail(ignoreEmailCheck: ignoreEmailCheck) else { return }
+        signUpWithPasskey(.named)
+    }
+
+    /// Signs up with a passkey and no username.
+    func anonymousPasskeySignUpTapped() {
+        signUpWithPasskey(.anonymous)
+    }
+
+    /// The email warning's "continue without email".
+    func continueWithoutEmail() {
+        if passkeySignUp == .named {
+            passkeySignUpTapped(ignoreEmailCheck: true)
+        } else {
+            continueButtonTapped(ignoreEmailCheck: true)
+        }
+    }
+
+    private func validateUsernameAndEmail(ignoreEmailCheck: Bool) -> Bool {
+        if !isUsernameValid(username) {
+            showLoadingView = false
+            failedState = .username(TextsAsset.usernameValidationError)
+            return false
+        }
+
+        return validateEmail(ignoreEmailCheck: ignoreEmailCheck)
+    }
+
+    /// Order: token, captcha, options, system sheet, signup. A captcha is solved before the sheet
+    /// opens, so a wrong captcha never costs a second sheet.
+    private func signUpWithPasskey(_ kind: PasskeySignUp) {
+        passkeySignUp = kind
+        pendingPasskey = nil
+        passkeyTokenRefreshes = 0
+        failedState = .none
+        showLoadingView = true
+
+        passkeyTask = Task {
+            guard await requestPasskeyToken(kind) == .ready else { return }
+            await registerAndSignUpWithPasskey(kind)
+        }
+    }
+
+    private func requestPasskeyToken(_ kind: PasskeySignUp) async -> PasskeyToken {
+        do {
+            let tokenResponse = try await signUpAuthenticating.authTokenSignup(
+                username: kind == .named ? username : "",
+                useAsciiCaptcha: false
+            )
+            secureToken = tokenResponse.data.token
+
+            guard let captcha = tokenResponse.data.captcha else { return .ready }
+
+            logger.logI("SignUpViewModel", "Captcha required before passkey signup.")
+            showLoadingView = false
+            if let popupModel = CaptchaPopupModel(from: captcha) {
+                captchaData = popupModel
+                showCaptchaPopup = true
+                return .captchaShown
+            }
+            failedState = .network(TextsAsset.Authentication.captchaImageDecodingFailed)
+        } catch {
+            logger.logE("SignUpViewModel", "Passkey signup token failed: \(error)")
+            failedState = .network("\(TextsAsset.Authentication.tokenRetrievalFailed) \(error)")
+            showLoadingView = false
+        }
+        return .failed
+    }
+
+    /// A new passkey is only ever created here after a tap or a captcha the user solved for a
+    /// flow that has no passkey yet: a refused signup never opens the sheet again by itself,
+    /// since each sheet leaves another passkey on the device.
+    private func registerAndSignUpWithPasskey(
+        _ kind: PasskeySignUp,
+        captchaSolution: String = "",
+        captchaTrailX: [CGFloat] = [],
+        captchaTrailY: [CGFloat] = []
+    ) async {
+        let isNamed = kind == .named
+
+        do {
+            let passkey: PendingPasskey
+            if let pendingPasskey {
+                passkey = pendingPasskey
+            } else {
+                let registerOptions = try await signUpAuthenticating.passkeyRegisterOptions(username: isNamed ? username : "")
+                let request = try PasskeyCodec.registrationRequest(from: registerOptions.options)
+
+                guard case let .credential(credentialJson) = try await passkeyAuthenticating.register(request) else {
+                    logger.logI("SignUpViewModel", "Passkey sheet dismissed.")
+                    showLoadingView = false
+                    return
+                }
+                passkey = PendingPasskey(credentialJson: credentialJson, challengeId: registerOptions.challengeId)
+            }
+            pendingPasskey = nil
+
+            var captcha = (solution: captchaSolution, trailX: captchaTrailX, trailY: captchaTrailY)
+            let session: SessionModel
+            while true {
+                do {
+                    session = try await signUpAuthenticating.signupWithPasskey(
+                        credentialJson: passkey.credentialJson,
+                        challengeId: passkey.challengeId,
+                        referringUsername: isNamed ? referralUsername : "",
+                        email: isNamed ? email : "",
+                        voucherCode: voucherCode,
+                        secureToken: secureToken,
+                        captchaSolution: captcha.solution,
+                        captchaTrailX: captcha.trailX,
+                        captchaTrailY: captcha.trailY
+                    )
+                    break
+                } catch let Errors.apiError(apiError)
+                            where apiError.errorCode == APIError.invalidCaptchaCode
+                            && passkeyTokenRefreshes < Self.maxPasskeyTokenRefreshes {
+                    // The token expired while the sheet was up, or the captcha was wrong. The
+                    // passkey is still good: get a new token and send it again.
+                    logger.logI("SignUpViewModel", "Token or captcha refused; keeping the passkey for the retry.")
+                    passkeyTokenRefreshes += 1
+                    pendingPasskey = passkey
+
+                    switch await requestPasskeyToken(kind) {
+                    case .ready:
+                        pendingPasskey = nil
+                        captcha = (solution: "", trailX: [], trailY: [])
+                    case .captchaShown:
+                        // No error behind the new captcha: a token that expired behind a slow
+                        // sheet answers 708 too, and that is not the user's mistake.
+                        return
+                    case .failed:
+                        pendingPasskey = nil
+                        return
+                    }
+                }
+            }
+
+            await signUpAuthenticating.completePasskeySignup(session: session)
+            await prepareUserData()
+        } catch {
+            logger.logE("SignUpViewModel", "Failed to signup with a passkey: \(error)")
+            handleError(error)
+            showLoadingView = false
+        }
     }
 }

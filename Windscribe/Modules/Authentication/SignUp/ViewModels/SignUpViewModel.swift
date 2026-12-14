@@ -418,7 +418,7 @@ class SignUpViewModelImpl: SignUpViewModel {
 
                     Task {
                         // Create unmanaged Session from model (safe to use on any thread)
-                        await self.sessionManager.updateFrom(session: session)
+                        await self.sessionManager.completeAuthentication(session: session, mode: .signup)
                         self.prepareUserData()
                         await self.sessionManager.updateAfterLoginIn()
                     }

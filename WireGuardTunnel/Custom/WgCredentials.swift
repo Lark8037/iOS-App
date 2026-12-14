@@ -20,6 +20,8 @@ class WgCredentials {
 
     var serverEndPoint: String?
     var serverHostName: String?
+    /// The datacenter's id, nil for a static IP. Hydra fronts match on it.
+    var serverDatacenterId: Int?
     var serverSupportsIPv6: Bool = false
     var serverPublicKey: String?
     var port: String?
@@ -43,6 +45,7 @@ class WgCredentials {
 
         serverEndPoint = preferences.getWireGuardServerEndpoint()
         serverHostName = preferences.getWireGuardServerHostname()
+        serverDatacenterId = preferences.getWireGuardServerDatacenterId()
         serverPublicKey = preferences.getWireGuardServerPublicKey()
         serverSupportsIPv6 = preferences.getWireGuardServerSupportsIPv6()
         port = preferences.getWireGuardServerPort()
@@ -129,14 +132,16 @@ class WgCredentials {
         preferences.saveWireGuardDNS(dns)
     }
 
-    func setNodeToConnect(serverEndPoint: String, serverHostName: String, serverPublicKey: String, port: String, ipv6: Int) {
+    func setNodeToConnect(serverEndPoint: String, serverHostName: String, serverPublicKey: String, port: String, ipv6: Int, datacenterId: Int? = nil) {
         self.serverEndPoint = serverEndPoint
         self.serverHostName = serverHostName
+        self.serverDatacenterId = datacenterId
         self.serverPublicKey = serverPublicKey
         self.port = port
         self.serverSupportsIPv6 = ipv6 != 0
         preferences.saveWireGuardServerEndpoint(serverEndPoint)
         preferences.saveWireGuardServerHostname(serverHostName)
+        preferences.saveWireGuardServerDatacenterId(datacenterId)
         preferences.saveWireGuardServerPublicKey(serverPublicKey)
         preferences.saveWireGuardServerSupportsIPv6(serverSupportsIPv6)
         preferences.saveWireGuardServerPort(port)
@@ -144,9 +149,25 @@ class WgCredentials {
 
     // Delete credentials and key if user status changes
     func delete() {
+        deleteMaterial()
+    }
+
+    func clearAfterAuthentication(mode: String) {
+        logger.logI("WireguardLifecycle", "stage=auth_cleanup.requested mode=\(mode)")
+        if deleteMaterial() {
+            logger.logI("WireguardLifecycle", "stage=auth_cleanup.result mode=\(mode) result=success")
+        } else {
+            logger.logE("WireguardLifecycle", "stage=auth_cleanup.result mode=\(mode) result=failure reason=private_key_delete_failed")
+        }
+    }
+
+    @discardableResult
+    private func deleteMaterial() -> Bool {
+        var privateKeyDeleted = true
         do {
             try keychainManager.deleteItem(forKey: SharedKeys.privateKey, service: "WireguardService", accessGroup: SharedKeys.sharedKeychainGroup)
         } catch {
+            privateKeyDeleted = false
             logger.logE("WgCredentials", "Error deleting private key from keychain: \(error)")
         }
         dns = nil
@@ -157,6 +178,7 @@ class WgCredentials {
         allowedIpsV6 = nil
         serverSupportsIPv6 = false
         preferences.clearWireGuardConfiguration()
+        return privateKeyDeleted
     }
 
     // MARK: - IPv6 expectation helpers

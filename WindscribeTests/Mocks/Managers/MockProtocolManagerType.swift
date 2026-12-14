@@ -53,6 +53,7 @@ class MockProtocolManagerType: ProtocolManagerType {
     var onConnectStateChangeCallCount = 0
     var saveCurrentWifiNetworksCallCount = 0
     var cancelFailoverTimerCallCount = 0
+    var stopFailoverCountdownCallCount = 0
 
     var lastRefreshProtocolsShouldReset: Bool?
     var lastRefreshProtocolsShouldReconnect: Bool?
@@ -165,6 +166,12 @@ class MockProtocolManagerType: ProtocolManagerType {
         }
     }
 
+    var usedProtocolNames: [String] = []
+
+    func useProtocol(named protocolName: String) {
+        usedProtocolNames.append(protocolName)
+    }
+
     func onUserSelectProtocol(proto: Windscribe.ProtocolPort, connectionType: Windscribe.ConnectionType) {
         onUserSelectProtocolCallCount += 1
         lastUserSelectedProtocol = proto
@@ -232,6 +239,10 @@ class MockProtocolManagerType: ProtocolManagerType {
         cancelFailoverTimerCallCount += 1
     }
 
+    func stopFailoverCountdown() {
+        stopFailoverCountdownCallCount += 1
+    }
+
     // MARK: - Helper Methods
 
     func reset() {
@@ -261,6 +272,7 @@ class MockProtocolManagerType: ProtocolManagerType {
         onConnectStateChangeCallCount = 0
         saveCurrentWifiNetworksCallCount = 0
         cancelFailoverTimerCallCount = 0
+        stopFailoverCountdownCallCount = 0
 
         lastRefreshProtocolsShouldReset = nil
         lastRefreshProtocolsShouldReconnect = nil

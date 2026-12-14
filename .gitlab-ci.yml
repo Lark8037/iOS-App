@@ -4,10 +4,17 @@ include:
 
 variables:
   XCODE_VERSION: "26.6"
+  # fastlane's gym runs `xcodebuild -showBuildSettings` first, with a 3 s timeout doubled over 4 tries by
+  # default. Resolving the Swift packages on a busy runner takes longer, which failed Build jobs before they
+  # compiled anything (!1716, !1720, !1747, !1763). 20 s doubled over 3 tries gives up within about 2.5 minutes.
+  FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "20"
+  FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "3"
 
 default:
+  # The runner tag must match XCODE_VERSION. Golden Gate runners (`xcode27`) cannot run Xcode 26.
   tags:
     - arm64
+    - xcode26
   before_script:
     - export LANG=en_US.UTF-8
     - export LC_ALL=en_US.UTF-8
@@ -22,7 +29,6 @@ stages:
   - build
   - prepare
   - deploy
-  - notify
 
 # ─── Rules templates ──────────────────────────────────────────────────────────
 
@@ -50,6 +56,8 @@ UnitTest:
   extends: .on_mr
   script:
     - fastlane test
+  after_script:
+    - fastlane delete_test_simulator
 
 # ─── Build ─────────────────────────────────────────────────────────────────────
 
@@ -69,7 +77,7 @@ Build-tvOS:
 
 # Short-circuits scheduled deploys when no new commits landed on this ref
 # since the last successful scheduled deploy. Writes HAS_CHANGES=true|false
-# as a dotenv artifact; consumed by Deploy-iOS-Release and notify-codescribe.
+# as a dotenv artifact; consumed by Deploy-iOS-Release.
 precheck-changes:
   stage: prepare
   rules:
@@ -114,6 +122,9 @@ Deploy-iOS-Release:
   extends: .deploy-ios-base
   variables:
     BUILD_SCHEME: "Windscribe-Release"
+  retry:
+    max: 1
+    when: script_failure
   needs:
     - job: precheck-changes
       optional: true
@@ -175,26 +186,3 @@ Update-tvOS-App-Store-Release-Notes:
   extends: Update-App-Store-Release-Notes
   script:
     - fastlane updateTVAppStoreReleaseNotes
-
-# ─── Notify ───────────────────────────────────────────────────────────────────
-
-notify-codescribe:
-  stage: notify
-  needs:
-    - job: Deploy-iOS-Release
-    - job: precheck-changes
-      optional: true
-      artifacts: true
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: on_success
-    - when: never
-  script:
-    - |
-      if [ "${HAS_CHANGES:-true}" != "true" ]; then
-        echo "Deploy was short-circuited (no changes); not pinging Codescribe."
-        exit 0
-      fi
-      curl -s -X POST "$SLACK_WEBHOOK_CODESCRIBE" \
-        -H "Content-Type: application/json" \
-        -d "{\"text\": \"<@U0ACAUUA6QL> deploy-ios-release completed pipeline=${CI_PIPELINE_URL} ref=${CI_COMMIT_REF_NAME}\"}"

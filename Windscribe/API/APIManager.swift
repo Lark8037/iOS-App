@@ -52,6 +52,30 @@ protocol APIManager {
     func verifyTvLoginCode(code: String) async throws -> XPressLoginVerifyResponse
     func claimVoucherCode(code: String) async throws -> ClaimVoucherCodeResponse
 
+    // Passkeys
+    func passkeyLoginOptions() async throws -> PasskeyLoginOptions
+    func passkeyRegisterOptions(username: String) async throws -> PasskeyRegisterOptions
+    func loginWithPasskey(credentialJson: String,
+                          challengeId: String,
+                          secureToken: String,
+                          captchaSolution: String,
+                          captchaTrailX: [CGFloat],
+                          captchaTrailY: [CGFloat]) async throws -> SessionModel
+    func signupWithPasskey(credentialJson: String,
+                           challengeId: String,
+                           referringUsername: String,
+                           email: String,
+                           voucherCode: String,
+                           secureToken: String,
+                           captchaSolution: String,
+                           captchaTrailX: [CGFloat],
+                           captchaTrailY: [CGFloat]) async throws -> SessionModel
+    func getPasskeys() async throws -> PasskeyList
+    func passkeyAddOptions(currentPassword: String) async throws -> PasskeyRegisterOptions
+    func addPasskey(credentialJson: String, challengeId: String, name: String) async throws -> APIMessage
+    func deletePasskey(id: Int) async throws -> APIMessage
+    func passkeyReauth(credentialJson: String, challengeId: String) async throws -> PasskeyReauthToken
+
     // VPN
     func getStaticIpList() async throws -> StaticIPList
     func getOpenVPNServerConfig(openVPNVersion: String) async throws -> String
@@ -77,7 +101,7 @@ protocol APIManager {
     func checkUpdate(appVersion: String, appBuild: String, osVersion: String) async throws -> CheckUpdateModel
     func recordInstall(platform: String) async throws -> APIMessage
     func getNotifications(pcpid: String) async throws -> NoticeList
-    func getIp(usePingTest: Bool) async throws -> String
+    func getIp(useTunnelTest: Bool) async throws -> String
     func sendDebugLog(username: String, log: String) async throws -> APIMessage
     func sendTicket(email: String, name: String, subject: String, message: String, category: String, type: String, channel: String, platform: String) async throws -> APIMessage
     func getShakeForDataLeaderboard() async throws -> Leaderboard
@@ -85,4 +109,15 @@ protocol APIManager {
     func rotateIp() async throws -> Bool
     func pinIp(ip: String) async throws -> Bool
     func wgUnlockParams() async throws -> UnblockWgResponse
+}
+
+extension APIManager {
+    /// What `GET /Passkeys` tells about the signed-in account; see `PasskeyAccountState`.
+    func passkeyAccountState() async -> PasskeyAccountState {
+        do {
+            return PasskeyAccountState(result: .success(try await getPasskeys()))
+        } catch {
+            return PasskeyAccountState(result: .failure(error))
+        }
+    }
 }

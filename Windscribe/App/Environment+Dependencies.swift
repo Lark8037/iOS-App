@@ -121,6 +121,14 @@ extension EnvironmentValues {
         legacy: Assembler.resolve(LegacySSOManaging.self)
     )
 
+    /// System passkey sheets (AuthenticationServices).
+    @Entry var passkeyAuthenticating: any PasskeyAuthenticating = makePasskeyAuthenticator()
+
+    /// Passkeys of the signed-in account.
+    @Entry var passkeyManaging: any PasskeyManaging = LegacyPasskeyManager(
+        apiManager: Assembler.resolve(APIManager.self)
+    )
+
     /// Emergency Connect commands.
     @Entry var emergencyConnecting: any EmergencyConnecting = LegacyEmergencyConnector(
         legacy: Assembler.resolve(EmergencyRepository.self),
@@ -208,4 +216,25 @@ extension EnvironmentValues {
     @Entry var referAndSharing: any ReferAndSharing = LegacyReferAndShareManager(
         legacy: Assembler.resolve(ReferAndShareManager.self)
     )
+
+    /// Imported hydra profile (Preferences > Connection).
+    @Entry var hydraProfileStoring: any HydraProfileStoring = HydraProfileStore(
+        preferences: Assembler.resolve(Preferences.self),
+        logger: Assembler.resolve(FileLogger.self)
+    )
+
+    /// Reconnects a live connection that a hydra profile change moves onto or off a front.
+    @Entry var hydraReconnecting: any HydraReconnecting = HydraReconnector(
+        locationsManager: Assembler.resolve(LocationsManager.self),
+        vpnStateRepository: Assembler.resolve(VPNStateRepository.self),
+        protocolManager: Assembler.resolve(ProtocolManagerType.self),
+        logger: Assembler.resolve(FileLogger.self)
+    )
+}
+
+private func makePasskeyAuthenticator() -> any PasskeyAuthenticating {
+    if #available(iOS 16.0, *) {
+        return PasskeyManager(logger: Assembler.resolve(FileLogger.self))
+    }
+    return UnavailablePasskeyAuthenticator()
 }

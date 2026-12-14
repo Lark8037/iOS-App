@@ -1,0 +1,6 @@
+# Per-machine settings: env keys read from .claude/settings.local.json (gitignored). One row per key, tab-separated:
+# key	required	suggestion command (prints the proposed value)	what it is
+# required=yes: the session-start check asks for it when missing; no: documented default, set only to change it.
+WS_AGENT_MAX_SIMULATORS	yes	echo $(( $(sysctl -n hw.memsize) / 1073741824 / 6 )) | awk '{ v = $1; if (v < 1) v = 1; if (v > 4) v = 4; print v }'	Most simulators booted at once; about one per 6 GB of RAM, at most 4.
+WS_DERIVED_DATA	no	echo "$HOME/Library/Developer/Xcode/DerivedData/agent-<checkout>"	DerivedData for scripts/xc.sh; default one per checkout.
+WS_SIMULATOR_NAME	no	echo "iPhone 17 Pro"	Simulator model scripts/xc.sh picks; falls back to any iPhone.

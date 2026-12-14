@@ -22,6 +22,16 @@ protocol LoginAuthenticating: Sendable {
         captchaTrailY: [CGFloat]
     ) async throws -> SessionModel
     func completeLogin(session: SessionModel) async
+    func passkeyLoginOptions() async throws -> PasskeyLoginOptions
+    func loginWithPasskey(
+        credentialJson: String,
+        challengeId: String,
+        secureToken: String,
+        captchaSolution: String,
+        captchaTrailX: [CGFloat],
+        captchaTrailY: [CGFloat]
+    ) async throws -> SessionModel
+    func completePasskeyLogin(session: SessionModel) async
     func clearSession()
     func hash(from data: Data) -> String
 }
@@ -76,9 +86,39 @@ final class LegacyLoginAuthenticator: LoginAuthenticating, @unchecked Sendable {
     }
 
     func completeLogin(session: SessionModel) async {
+        await completeLogin(session: session, mode: .credentials)
+    }
+
+    func passkeyLoginOptions() async throws -> PasskeyLoginOptions {
+        try await apiManager.passkeyLoginOptions()
+    }
+
+    func loginWithPasskey(
+        credentialJson: String,
+        challengeId: String,
+        secureToken: String,
+        captchaSolution: String,
+        captchaTrailX: [CGFloat],
+        captchaTrailY: [CGFloat]
+    ) async throws -> SessionModel {
+        try await apiManager.loginWithPasskey(
+            credentialJson: credentialJson,
+            challengeId: challengeId,
+            secureToken: secureToken,
+            captchaSolution: captchaSolution,
+            captchaTrailX: captchaTrailX,
+            captchaTrailY: captchaTrailY
+        )
+    }
+
+    func completePasskeyLogin(session: SessionModel) async {
+        await completeLogin(session: session, mode: .passkey)
+    }
+
+    private func completeLogin(session: SessionModel, mode: AuthenticationMode) async {
         preferences.saveLoginDate(date: Date())
         wifiManager.saveCurrentWifiNetworks()
-        await sessionManager.updateFrom(session: session)
+        await sessionManager.completeAuthentication(session: session, mode: mode)
         await sessionManager.updateAfterLoginIn()
     }
 

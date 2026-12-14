@@ -187,6 +187,24 @@ class WireguardConfigRepositoryTests: XCTestCase {
         XCTAssertNotNil(savedString, "Should save valid UTF-8 config")
     }
 
+    func test_getCredentials_cancelledDuringInit_shouldKeepRegistrationButNotSaveConfigFile() async {
+        // Given - the connect attempt is cancelled while wgConfigInit is in flight
+        mockAPIManager.wgInitResponseToReturn = createMockDynamicWireGuardConfig()
+        mockIPManager.generatedIPToReturn = "10.64.1.100"
+        mockAPIManager.onWgConfigInit = { withUnsafeCurrentTask { $0?.cancel() } }
+
+        // When - in its own task, like the config build, so only that task is cancelled
+        let repository = repository!
+        let result = await Task { try await repository.getCredentials() }.result
+
+        // Then
+        XCTAssertThrowsError(try result.get(), "A cancelled attempt should stop before writing the config file") {
+            XCTAssertTrue($0 is CancellationError, "Should throw CancellationError, got \($0)")
+        }
+        XCTAssertNotNil(mockWgCredentials.getWgInitResponse(), "Should keep the account-wide registration")
+        XCTAssertFalse(mockFileDatabase.fileExists(path: FilePaths.wireGuard), "Should not save config file")
+    }
+
     // MARK: - WG Limit Exceeded Tests
 
     func test_getCredentials_limitExceeded_withAlertManagerAccept_shouldDeleteOldest() async throws {

@@ -78,7 +78,7 @@ iosapp/
 ├── HeaderPath/scapix/               # C++/Swift interop headers (scapix)
 ├── amz-wg-windscribe.patch          # Patch applied to the amneziawg package
 ├── fastlane/                        # lane definitions (lint, test, iOSBuild, iOSTestFlight, …)
-├── .gitlab-ci.yml                   # GitLab runners (arm64, Xcode 26.3)
+├── .gitlab-ci.yml                   # GitLab runners (arm64; Xcode version in XCODE_VERSION)
 └── .swiftlint.yml
 ```
 
@@ -89,9 +89,55 @@ Build and test through Xcode or `xcodebuild` / `fastlane`. If you are running un
 - `Windscribe-Debug` — main iOS scheme for development
 - `Windscribe-Staging` / `Windscribe-Release` — staging/prod configurations
 - `WindscribeTV-Debug` / `-Staging` / `-Release` — tvOS
-- `WindscribeTests` — unit tests (CI runs on `iPhone 16 Pro`)
+- `WindscribeTests` — unit tests (CI's Xcode is `XCODE_VERSION` in `.gitlab-ci.yml`, its simulator `TEST_SIMULATOR_OS_VERSION` in `fastlane/Fastfile`)
 
 Signing lives in `Windscribe/Environments/Config.xcconfig`. Don't commit personal signing values — override locally.
+
+From the command line, agents use `scripts/xc.sh`: arm64 only, one DerivedData per checkout, one simulator, no parallel testing, a result bundle and a failure summary.
+
+```sh
+scripts/xc.sh build                                   # Windscribe-Debug; any scheme as an argument
+scripts/xc.sh build WindscribeTV-Debug
+scripts/xc.sh test --only WindscribeTests/AboutTests  # repeat --only; --timeout <s>, --simulator <udid>
+```
+
+A test that fails locally but passes in CI is often the simulator runtime: CI runs the iOS version in `fastlane/Fastfile`, so install that runtime before chasing it.
+
+### Agent hooks
+
+`.claude/settings.json` installs Claude Code hooks (scripts in `scripts/agent-hooks/`) that turn rules in this file into hard stops:
+
+- `xcodebuild test` without `-parallel-testing-enabled NO` is blocked.
+- Booting a simulator is blocked while the machine's limit is booted (`WS_AGENT_MAX_SIMULATORS`, see Per-machine setup).
+- `git push` to `main`, `neo-*` or `release-*` is blocked; those change through merge requests.
+- Merging or approving merge requests through `glab` is blocked: that is the reviewer's call.
+- After an edit to `project.pbxproj`, `scripts/pbx_audit.py` reports any missing file, duplicate membership or dangling ID the edit added.
+
+#### Per-machine setup
+
+Harness settings split in two. Rules that hold for everyone go in committed files (`.claude/settings.json`, the hook scripts, this file). Anything that depends on a machine or a person (RAM, paths, preferred simulator) goes in `.claude/settings.local.json`, which is gitignored and per checkout, as an `env` entry the scripts read. Format, from `.claude/settings.local.json.example`:
+
+```json
+{
+  "env": {
+    "WS_AGENT_MAX_SIMULATORS": "3"
+  }
+}
+```
+
+| Key | Required | What it is | Default |
+| --- | --- | --- | --- |
+| `WS_AGENT_MAX_SIMULATORS` | yes | Most simulators booted at once. About one per 6 GB of RAM, at most 4 (an 18 GB Mac: 3) | 3 |
+| `WS_DERIVED_DATA` | no | DerivedData for `scripts/xc.sh` | `~/Library/Developer/Xcode/DerivedData/agent-<checkout>` |
+| `WS_SIMULATOR_NAME` | no | Simulator model `scripts/xc.sh` picks | `iPhone 17 Pro`, else any iPhone |
+
+Values are strings. At session start, `scripts/agent-hooks/check-machine-setup.sh` compares the file with `scripts/agent-hooks/machine-settings.tsv`. For each required key that's missing, it suggests a value for this machine; the agent asks the user to confirm or change it, then writes it into the file, keeping any keys already there.
+
+**Adding a machine-specific setting:** give it a `WS_` env key with a safe default in the script that reads it, add a row to `machine-settings.tsv` (required or not, plus a command that suggests a value), add it to the table above and, if required, to `.claude/settings.local.json.example`. Never commit a machine's own value.
+
+Claude Code asks once per checkout to trust these hooks. Other agents don't run them, so the rules above still apply to them as written. GitLab's protected branches remain the real enforcement for pushes.
+
+For GitLab, `scripts/gl api …` is `glab api` with retries on 429 and 5xx, and `scripts/gl close-issue <iid> <comment>` comments and closes. MRs into `neo-5.0` don't close their issues (GitLab only does that on `main`): close them when the MR merges.
 
 ### Versioning
 
@@ -162,6 +208,7 @@ All five share the `group.com.windscribe.vpn` App Group for IPC via `UserDefault
 - **Force-unwraps after nil checks are acceptable.** Don't over-guard.
 - **Avoid SwiftUI `Group`** — use `@ViewBuilder` or the appropriate stack instead. The project is on Swift 5.9+, so there is no 10-view `@ViewBuilder` limit to worry about.
 - **Place new constants at the end of their group**, not in the middle — keeps diffs clean.
+- **New files use the standard Xcode header with `Created by Claude Agent on <date>.`** Agents write nearly all the code and the repo owner holds responsibility, so no person's name goes in new headers. Don't rewrite existing headers.
 - **SwiftLint** is authoritative; see `.swiftlint.yml` for the enabled ruleset. Don't disable rules without a review.
 - **Release cadence is deliberate.** A migration or gated change must work on the first try in production — build runtime safety nets, don't rely on a quick follow-up release.
 
@@ -222,11 +269,18 @@ The app is moving to an iOS 18 floor with a full UI rebuild. **When you write ne
 
 ## Agent workflow rules
 
+Claude Code also loads the repo's skills from `.claude/skills/`: `windscribe-neo-architecture` (where logic belongs, style, MR etiquette, self-review checklist), `ws-client-iosapp` (repo knowledge with `references/`) and `xcode-project-file-edits` (`project.pbxproj` without Xcode). They add detail to this file; when they disagree, this file and `docs/` win.
+
 - For UI tasks, **focus on View/ViewModel**. Skip API/wsnet exploration unless the task explicitly involves it.
 - For SwiftUI errors, **research before fixing** — don't guess. The project uses modern Swift with no `@ViewBuilder` view-count limit.
 - **Suggest least-invasive solutions first.** CI/build-time overrides beat project-file mutations. Only open `project.pbxproj` as a last resort.
 - **Only implement what's asked.** Don't start "next phase" work proactively; surface it as a follow-up instead.
 - **Build verification is cheap** — build the affected scheme after non-trivial changes. Don't claim a task is done without confirming it builds.
+- **Every issue gets a test plan before code.** Once the implementation approach is agreed, write a plan from [`docs/testing/TEST_PLAN_TEMPLATE.md`](docs/testing/TEST_PLAN_TEMPLATE.md) and post it on the GitLab issue, as a comment or an attached document. Include neighbour checks for what the change can trigger indirectly ([`docs/testing/IMPACT_MAP.md`](docs/testing/IMPACT_MAP.md)). Run it once the code is done and post results with evidence on the MR. See [`docs/testing/README.md`](docs/testing/README.md).
+- **Keep the functional spec current.** [`docs/functional-spec/`](docs/functional-spec/README.md) describes every user-facing behaviour, and [`docs/VPN_CONNECTION.md`](docs/VPN_CONNECTION.md) the connection; test harnesses are built from them. Any MR that adds, changes or removes behaviour updates the affected rows (and their identifiers) in the same MR. Read the relevant section before planning a change: its rows are the starting point for the test plan.
+- **No credentials anywhere in the repo, issues or MRs.** The repo is public on GitHub. Test accounts come from the macOS Keychain by label (`scripts/test-account.sh`).
+- **Ask before using a physical device.** Simulator first; devices are personal phones until there's a dedicated test machine.
+- **Give new and changed views an accessibility identifier** in the `screen.element` style (`account.resendEmail`), so agents can drive them.
 
 ## Key files for orientation
 
@@ -242,6 +296,10 @@ The app is moving to an iOS 18 floor with a full UI rebuild. **When you write ne
 | API endpoints | `Windscribe/API/APIManagerImpl+*.swift` |
 | Constants / feature flags / enums | `Windscribe/Constants/` |
 | Signing & bundle IDs | `Windscribe/Environments/Config.xcconfig` |
+| Crash triage (weekly Organizer pass, tracker) | `docs/crashes/README.md`, `docs/crashes/TRACKER.md` |
+| Testing a change (test plans, impact map, accounts) | `docs/testing/README.md` |
+| What the app does, per section (functional spec) | `docs/functional-spec/README.md` |
+| How the VPN connection behaves, and how to test it | `docs/VPN_CONNECTION.md` |
 
 ---
 

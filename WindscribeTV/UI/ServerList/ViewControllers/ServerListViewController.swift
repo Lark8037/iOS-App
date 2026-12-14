@@ -164,16 +164,16 @@ class ServerListViewController: PreferredFocusedViewController, SideMenuOptionVi
             let view = context.nextFocusedView as? UIButton
 
             if view?.superview?.superview is UITableViewCell {
-                changeSideMenuVisibility(isExpanded: false)
+                changeSideMenuVisibility(isExpanded: false, coordinator: coordinator)
             } else {
-                changeSideMenuVisibility(isExpanded: true)
+                changeSideMenuVisibility(isExpanded: true, coordinator: coordinator)
             }
         } else {
-            changeSideMenuVisibility(isExpanded: false)
+            changeSideMenuVisibility(isExpanded: false, coordinator: coordinator)
         }
 
         if context.nextFocusedItem === serverListCollectionView || context.nextFocusedItem === favTableView {
-            changeSideMenuVisibility(isExpanded: false)
+            changeSideMenuVisibility(isExpanded: false, coordinator: coordinator)
         }
     }
 
@@ -373,10 +373,16 @@ class ServerListViewController: PreferredFocusedViewController, SideMenuOptionVi
         }
     }
 
-    private func changeSideMenuVisibility(isExpanded: Bool) {
-        UIView.animate(withDuration: 0.3) {
-            self.sideMenuWidthConstraint.constant = isExpanded ? 400 : 90
-            self.view.layoutIfNeeded()
+    private func changeSideMenuVisibility(isExpanded: Bool, coordinator: UIFocusAnimationCoordinator? = nil) {
+        let width: CGFloat = isExpanded ? 400 : 90
+        guard sideMenuWidthConstraint.constant != width else { return }
+        sideMenuWidthConstraint.constant = width
+        let animations = { self.view.layoutIfNeeded() }
+        // During a focus update, a forced layout here reuses the cell losing focus and UIFocusSystem asserts (#1256).
+        if let coordinator {
+            coordinator.addCoordinatedAnimations(animations)
+        } else {
+            UIView.animate(withDuration: 0.3, animations: animations)
         }
     }
 

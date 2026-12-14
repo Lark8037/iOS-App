@@ -30,4 +30,7 @@ protocol CustomConfigRepository {
 
     func saveCustomConfig(customConfig: CustomConfigModel)
 
+    /// Whether the config asks for a username and password that aren't stored yet.
+    func requiresCredentials(_ customConfig: CustomConfigModel) -> Bool
+
 }

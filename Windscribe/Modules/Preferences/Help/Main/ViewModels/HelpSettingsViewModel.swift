@@ -15,6 +15,7 @@ protocol HelpSettingsViewModel: PreferencesBaseViewModel {
 
     func entrySelected(_ entry: HelpMenuEntryType)
     func submitDebugLog()
+    func clearDebugLog()
 }
 
 class HelpSettingsViewModelImpl: PreferencesBaseViewModelImpl, HelpSettingsViewModel {
@@ -24,6 +25,7 @@ class HelpSettingsViewModelImpl: PreferencesBaseViewModelImpl, HelpSettingsViewM
     @Published var alert: HelpAlert?
     @Published var safariURL: URL?
     @Published var selectedRoute: HelpRoute?
+    @Published var isClearLogConfirmationPresented = false
 
     private let userSessionRepository: UserSessionRepository
     private let apiManager: APIManager
@@ -91,7 +93,10 @@ class HelpSettingsViewModelImpl: PreferencesBaseViewModelImpl, HelpSettingsViewM
                             route: .viewLog),
 
                 .sendDebugLog(icon: ImagesAsset.Help.debugSend,
-                              title: TextsAsset.Debug.sendLog)
+                              title: TextsAsset.Debug.sendLog),
+
+                .clearDebugLog(icon: ImagesAsset.Help.clearLog,
+                               title: TextsAsset.Debug.clearLog)
         ]
 
         if isUserPro {
@@ -114,6 +119,8 @@ class HelpSettingsViewModelImpl: PreferencesBaseViewModelImpl, HelpSettingsViewM
             selectedRoute = route
         case .sendDebugLog:
             submitDebugLog()
+        case .clearDebugLog:
+            isClearLogConfirmationPresented = true
         default: break
         }
     }
@@ -160,6 +167,27 @@ class HelpSettingsViewModelImpl: PreferencesBaseViewModelImpl, HelpSettingsViewM
                     self.sendLogStatus = .failure(error.localizedDescription)
                     self.alert = HelpAlert(
                         title: TextsAsset.appLogSubmitFailAlert,
+                        message: "",
+                        buttonText: TextsAsset.okay)
+                }
+            }
+        }
+    }
+
+    func clearDebugLog() {
+        Task {
+            do {
+                try await logger.clearLogs()
+                await MainActor.run {
+                    self.alert = HelpAlert(
+                        title: TextsAsset.Debug.clearLogSuccess,
+                        message: "",
+                        buttonText: TextsAsset.okay)
+                }
+            } catch {
+                await MainActor.run {
+                    self.alert = HelpAlert(
+                        title: TextsAsset.Debug.clearLogFailure,
                         message: "",
                         buttonText: TextsAsset.okay)
                 }

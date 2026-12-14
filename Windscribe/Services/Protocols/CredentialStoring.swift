@@ -16,8 +16,8 @@ import Foundation
 /// `selectedServerCredentialsType()` and `updateServerConfig()`; those stay
 /// on the legacy interface until a Neo feature needs them.
 protocol CredentialStoring: Sendable {
-    var openVPNCredentials: ServerCredentialsModel? { get }
-    var ikev2Credentials: ServerCredentialsModel? { get }
+    var openVPNCredentials: ServerCredentialsModel? { get async }
+    var ikev2Credentials: ServerCredentialsModel? { get async }
 
     func refreshOpenVPNCredentials() async throws
     func refreshIKEv2Credentials() async throws
@@ -32,8 +32,12 @@ final class LegacyCredentialStore: CredentialStoring, Sendable {
     }
 
     // Legacy property names contain a "Crendentials" typo; Neo surface fixes it.
-    var openVPNCredentials: ServerCredentialsModel? { legacy.openVPNCrendentials }
-    var ikev2Credentials: ServerCredentialsModel? { legacy.ikev2Crendentials }
+    var openVPNCredentials: ServerCredentialsModel? {
+        get async { await legacy.openVPNCrendentials }
+    }
+    var ikev2Credentials: ServerCredentialsModel? {
+        get async { await legacy.ikev2Crendentials }
+    }
 
     func refreshOpenVPNCredentials() async throws {
         try await legacy.getUpdatedOpenVPNCrendentials()

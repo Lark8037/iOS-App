@@ -42,7 +42,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Windscribe/iOSOpenVPNAdapter.git",
       "state" : {
-        "revision" : "29165e967e231ea11aceb6b84ba4080baf340b3a"
+        "revision" : "2731a215ca4da1e2e4d821aaa7b41ab44ff34fb0"
       }
     },
     {

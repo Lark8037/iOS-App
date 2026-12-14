@@ -14,6 +14,8 @@ import WireGuardKit
 extension ConfigurationsManager {
     /// Builds the appropriate VPN configuration based on location, location type, protocol, and port.
     func buildConfig(location: String, proto: String, port: String, userSettings: VPNUserSettings) async throws -> VPNConfiguration {
+        // A cancelled connect must not change the node, failed servers or credentials the live attempt uses.
+        try Task.checkCancellation()
         // Detect protocol change and clear failed servers to give new protocol a fresh start
         // This allows protocol failover to try the same servers that failed with previous protocols
         if currentConnectionProtocol != proto {
@@ -36,10 +38,14 @@ extension ConfigurationsManager {
                 return try await openConfigFromCustomConfig(locationID: locationId)
             }
         }
+        // connectAsync already turned this into WireGuard or refused it; this guards every other caller.
+        if proto != VPNProtocolType.wireGuard.identifier, let fronting = hydraFronting(locationID: location) {
+            throw VPNConfigurationErrors.hydraNeedsWireGuard(location: fronting.locationName)
+        }
         if VPNProtocolType.openVPNIdentifiers.contains(proto) {
             return try await buildOpenVPNConfig(location: location, proto: proto, port: port, userSettings: userSettings)
         } else if proto == VPNProtocolType.iKEv2.identifier {
-            return try buildIKEv2Config(location: location)
+            return try await buildIKEv2Config(location: location)
         } else {
             return try await buildWgConfig(location: location, port: port, vpnSettings: userSettings)
         }
@@ -98,7 +104,7 @@ extension ConfigurationsManager {
     }
 
     /// Loads a WireGuard configuration from a file path.
-    private func wgConfigurationFromPath(path: String) async throws -> WireguardVPNConfiguration {
+    private func wgConfigurationFromPath(path: String, nodeId: Int32 = 0) async throws -> WireguardVPNConfiguration {
         let configData: Data
         do {
             configData = try await fileDatabase.readFile(path: path)
@@ -112,7 +118,7 @@ extension ConfigurationsManager {
             throw VPNConfigurationErrors.configNotFound
         }
         let tunnelConfiguration = try TunnelConfiguration(fromWgQuickConfig: stringData, called: VPNProtocolType.wireGuard.identifier)
-        return WireguardVPNConfiguration(content: tunnelConfiguration)
+        return WireguardVPNConfiguration(content: tunnelConfiguration, nodeId: nodeId)
     }
 
     /// Builds WireGuard configuration for a location based on its type.
@@ -122,14 +128,20 @@ extension ConfigurationsManager {
         }
         switch connectionTargetType {
         case .server:
-            let locationDatacenter = try locationsManager.getLocationDatacenter(from: location)
-            let server = try geServerFrom(datacenterId: locationDatacenter.1.id)
-            let ip = server.ip3
+            let datacenter = try locationsManager.getLocationDatacenter(from: location).1
+            let server = try geServerFrom(datacenterId: datacenter.id)
             let hostname = server.hostname
-            let publickey = locationDatacenter.1.wgPubkey
-            locationListRepository.saveLastConnectedHost(for: hostname, with: locationDatacenter.1.id)
-            try await updateWireguardConfig(ip: ip, hostname: hostname, serverPublicKey: publickey, port: port, ipv6: server.ipv6, vpnSettings: vpnSettings)
-            return try await wgConfigurationFromPath(path: FilePaths.wireGuard)
+            let publickey = datacenter.wgPubkey
+            // A hydra front fronts the whole datacenter: the server is picked as usual, and only where packets go
+            // changes. The rest of the WireGuard config stays the same.
+            let endpoint = HydraPeerEndpoint(front: hydraFront(for: datacenter), nodeAddress: server.ip3, port: port)
+            if let front = endpoint.front {
+                logger.logI("ConfigurationsManager", "Selected hydra entry \(front.redactedEntryEndpoint) for \(front.datacenter)")
+            }
+            preferences.saveHydraRequestedPort(endpoint.front == nil ? nil : port)
+            locationListRepository.saveLastConnectedHost(for: hostname, with: datacenter.id)
+            try await updateWireguardConfig(ip: endpoint.address, hostname: hostname, datacenterId: datacenter.id, serverPublicKey: publickey, port: endpoint.port, ipv6: server.ipv6, vpnSettings: vpnSettings)
+            return try await wgConfigurationFromPath(path: FilePaths.wireGuard, nodeId: Int32(exactly: server.id) ?? 0)
 
         case .staticIP:
             let locationId = locationsManager.getLastConnectionTargetId(location: location)
@@ -141,7 +153,9 @@ extension ConfigurationsManager {
             let hostname = node.hostname
             let publickey = staticLocation.wgPublicKey
             locationListRepository.saveLastConnectedHost(for: hostname, with: locationId)
-            try await updateWireguardConfig(ip: ip, hostname: hostname, serverPublicKey: publickey, port: port, ipv6: 0, vpnSettings: vpnSettings)
+            // No datacenter: a static IP is never fronted, here or in the tunnel extension.
+            preferences.saveHydraRequestedPort(nil)
+            try await updateWireguardConfig(ip: ip, hostname: hostname, datacenterId: nil, serverPublicKey: publickey, port: port, ipv6: 0, vpnSettings: vpnSettings)
             return try await wgConfigurationFromPath(path: FilePaths.wireGuard)
 
         default:
@@ -150,8 +164,9 @@ extension ConfigurationsManager {
     }
 
     /// Gets Wireguard configuration from Api and saves to file.
-    private func updateWireguardConfig(ip: String, hostname: String, serverPublicKey: String, port: String, ipv6: Int, vpnSettings: VPNUserSettings) async throws {
-        wgCredentials.setNodeToConnect(serverEndPoint: ip, serverHostName: hostname, serverPublicKey: serverPublicKey, port: port, ipv6: ipv6)
+    /// `datacenterId` is nil for a static IP; the tunnel extension matches hydra fronts on it.
+    private func updateWireguardConfig(ip: String, hostname: String, datacenterId: Int?, serverPublicKey: String, port: String, ipv6: Int, vpnSettings: VPNUserSettings) async throws {
+        wgCredentials.setNodeToConnect(serverEndPoint: ip, serverHostName: hostname, serverPublicKey: serverPublicKey, port: port, ipv6: ipv6, datacenterId: datacenterId)
         wgCredentials.deleteOldestKey = vpnSettings.deleteOldestKey
         return try await wgRepository.getCredentials(
             request: WireguardConfigRequest(
@@ -162,13 +177,13 @@ extension ConfigurationsManager {
     }
 
     /// Creates an IKEv2 VPN configuration for the specified location.
-    private func buildIKEv2Config(location: String) throws -> IKEv2VPNConfiguration {
+    private func buildIKEv2Config(location: String) async throws -> IKEv2VPNConfiguration {
         guard let connectionTargetType = locationsManager.getConnectionTargetType(id: location) else {
             throw VPNConfigurationErrors.invalidConnectionTargetType
         }
         switch connectionTargetType {
         case .server:
-            guard let credentials = credentialsRepository.ikev2Crendentials else {
+            guard let credentials = await credentialsRepository.ikev2Crendentials else {
                 throw VPNConfigurationErrors.credentialsNotFound(VPNProtocolType.iKEv2.identifier)
             }
             let username = credentials.username.base64Decoded()
@@ -183,7 +198,7 @@ extension ConfigurationsManager {
             guard let auth = keychainDb.retrieve(username: username) else {
                 throw VPNConfigurationErrors.credentialsNotFound(VPNProtocolType.iKEv2.identifier)
             }
-            return IKEv2VPNConfiguration(username: username, auth: auth, hostname: hostname, ip: ip)
+            return IKEv2VPNConfiguration(username: username, auth: auth, hostname: hostname, ip: ip, nodeId: Int32(exactly: server.id) ?? 0)
         case .staticIP:
             let locationID = locationsManager.getLastConnectionTargetId(location: location)
             let staticLocation = try getStaticIPLocation(id: locationID)
@@ -216,7 +231,7 @@ extension ConfigurationsManager {
         }
         switch connectionTargetType {
         case .server:
-            guard let credentials = credentialsRepository.openVPNCrendentials else { throw VPNConfigurationErrors.credentialsNotFound(TextsAsset.openVPN) }
+            guard let credentials = await credentialsRepository.openVPNCrendentials else { throw VPNConfigurationErrors.credentialsNotFound(TextsAsset.openVPN) }
             let username = credentials.username.base64Decoded()
             let password = credentials.password.base64Decoded()
             keychainDb.save(username: username, password: password)
@@ -227,7 +242,7 @@ extension ConfigurationsManager {
             let serverAddress = server.ip2
             locationListRepository.saveLastConnectedHost(for: hostname, with: locationDatacenter.1.id)
             let config = try await editOpenVPNConfig(proto: proto, serverAddress: serverAddress, port: port, x509Name: locationDatacenter.1.ovpnX509, proxyInfo: proxyInfo, userSettings: userSettings)
-            return OpenVPNConfiguration(proto: proto, ip: serverAddress, username: username, password: password, path: config.0, data: config.1)
+            return OpenVPNConfiguration(proto: proto, ip: serverAddress, username: username, password: password, path: config.0, data: config.1, nodeId: Int32(exactly: server.id) ?? 0)
         case .staticIP:
             let staticLocation = try getStaticIPLocation(id: locationId)
             guard let node = Array(staticLocation.nodes).randomElement() else {
@@ -307,16 +322,13 @@ extension ConfigurationsManager {
             return trimmed.starts(with: "local-proxy") ||
                    trimmed.starts(with: "udp-stuffing") ||
                    trimmed.starts(with: "tcp-split-reset") ||
-                   trimmed.starts(with: "<i1>") ||
-                   trimmed.starts(with: "</i1>") ||
-                   trimmed.starts(with: "<i2>") ||
-                   trimmed.starts(with: "</i2>") ||
-                   trimmed.starts(with: "<i3>") ||
-                   trimmed.starts(with: "</i3>") ||
-                   trimmed.starts(with: "<i4>") ||
-                   trimmed.starts(with: "</i4>") ||
-                   trimmed.starts(with: "<i5>") ||
-                   trimmed.starts(with: "</i5>")
+                   UnblockWgParams.isOpenVPNIConfigLine(trimmed)
+        }
+        // The proto, remote and x509 lines are inserted at fixed positions up to index 4, so an empty or
+        // truncated template can't hold them and isn't a usable server config.
+        guard lines.count >= 4 else {
+            logger.logE("ConfigurationsManager", "OpenVPN server config has only \(lines.count) lines.")
+            throw VPNConfigurationErrors.invalidServerConfig
         }
         var configFound = false
         var x509Found = false
@@ -483,6 +495,10 @@ extension ConfigurationsManager {
                 if isFreeUser, locationDatacenter.1.isPremiumOnly {
                     throw VPNConfigurationErrors.invalidConnectionTargetType
                 }
+                // Falling back to another location would leave the hydra front: keep the fronted one.
+                if hydraFronting(locationID: lastLocation) != nil {
+                    return lastLocation
+                }
                 _ = try await geServerFrom(datacenterId: locationDatacenter.1.id)
                 return lastLocation
             case .staticIP:
@@ -566,7 +582,7 @@ extension ConfigurationsManager {
                         promise(.failure(VPNConfigurationErrors.customConfigSupportNotAvailable))
                         return
                     }
-                    if (customConfig.username == "" || customConfig.password == "") && (customConfig.authRequired) {
+                    if self.customConfigRepository.requiresCredentials(customConfig) {
                         promise(.failure(VPNConfigurationErrors.customConfigMissingCredentials(customConfig)))
                         return
                     }

@@ -128,7 +128,49 @@ final class RealmSchemaMigrationTests: XCTestCase {
         XCTAssertEqual(preferences.languageSaveCount, 1)
     }
 
+    // An install old enough that its best location had no `groupId` (3.16.1 crashed at launch reading it).
+    func testBestLocationWithoutGroupIdMigratesWithoutReadingIt() throws {
+        let fileURL = try makeRealmURL()
+        defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+        let preferences = MigrationPreferencesSpy()
+        let configuration = productionConfiguration(fileURL: fileURL, preferences: preferences)
+        try writeFixture(Version51BestLocation(), fileURL: fileURL, schemaVersion: 51)
+
+        try autoreleasepool {
+            let realm = try Realm(configuration: configuration)
+            XCTAssertTrue(realm.objects(BestLocation.self).isEmpty)
+        }
+        XCTAssertEqual(try schemaVersionAtURL(fileURL), configuration.schemaVersion)
+        XCTAssertTrue(preferences.savedBestLocations.isEmpty)
+    }
+
+    // A favourite node without `groupId`, from before favourites were keyed by location.
+    func testFavouriteNodeWithoutGroupIdMigratesWithoutReadingIt() throws {
+        let fileURL = try makeRealmURL()
+        defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+        let preferences = MigrationPreferencesSpy()
+        let configuration = productionConfiguration(fileURL: fileURL, preferences: preferences)
+        try writeFixture(Version54FavNode(), fileURL: fileURL, schemaVersion: 54)
+
+        try autoreleasepool {
+            let realm = try Realm(configuration: configuration)
+            XCTAssertTrue(realm.objects(Favourite.self).isEmpty)
+        }
+        XCTAssertEqual(try schemaVersionAtURL(fileURL), configuration.schemaVersion)
+    }
+
     // MARK: - Isolated on-disk fixtures
+
+    private func writeFixture(_ object: Object, fileURL: URL, schemaVersion: UInt64) throws {
+        try autoreleasepool {
+            let configuration = Realm.Configuration(
+                fileURL: fileURL, schemaVersion: schemaVersion, objectTypes: [type(of: object)]
+            )
+            let realm = try Realm(configuration: configuration)
+            try realm.write { realm.add(object) }
+        }
+        XCTAssertEqual(try schemaVersionAtURL(fileURL), schemaVersion)
+    }
 
     private func makeRealmURL() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
@@ -234,6 +276,33 @@ private class Version42UserPreferences: Object {
     override class func shouldIncludeInDefaultSchema() -> Bool { false }
 }
 
+// A best location from a schema that had no `groupId`.
+@objc(WSMigrationVersion51BestLocation)
+private class Version51BestLocation: Object {
+    // MARK: - Historical persisted properties
+
+    @objc dynamic var id = "BestLocation"
+
+    // MARK: - Realm schema identity
+
+    override class func primaryKey() -> String? { "id" }
+    override class func _realmObjectName() -> String { BestLocation.className() }
+    override class func shouldIncludeInDefaultSchema() -> Bool { false }
+}
+
+// A favourite node from a schema that had no `groupId`.
+@objc(WSMigrationVersion54FavNode)
+private class Version54FavNode: Object {
+    // MARK: - Historical persisted properties
+
+    @objc dynamic var hostname = "legacy-node"
+
+    // MARK: - Realm schema identity
+
+    override class func _realmObjectName() -> String { FavNode.className() }
+    override class func shouldIncludeInDefaultSchema() -> Bool { false }
+}
+
 private final class MigrationPreferencesSpy: MockPreferences {
     // MARK: - Recorded preferences
 
@@ -243,6 +312,7 @@ private final class MigrationPreferencesSpy: MockPreferences {
     var copiedAutoSecure: Bool?
     var copiedHapticFeedback: Bool?
     var languageSaveCount = 0
+    var savedBestLocations: [String] = []
 
     // MARK: - Saves not recorded by the shared mock
 
@@ -251,6 +321,7 @@ private final class MigrationPreferencesSpy: MockPreferences {
     override func saveAllowLane(mode: Bool) { copiedAllowLan = mode }
     override func saveAutoSecureNewNetworks(autoSecure: Bool) { copiedAutoSecure = autoSecure }
     override func saveHapticFeedback(haptic: Bool) { copiedHapticFeedback = haptic }
+    override func saveBestLocation(with datacenterId: String) { savedBestLocations.append(datacenterId) }
 
     override func saveLanguage(language: String) {
         languageSaveCount += 1

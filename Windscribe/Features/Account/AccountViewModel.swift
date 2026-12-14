@@ -9,6 +9,17 @@
 import Foundation
 import Observation
 
+/// How the account confirms that it wants to be deleted.
+enum AccountDeletionMethod: Equatable {
+    /// An input dialog: password, account hash, or Apple sign-in.
+    case dialog(AccountInputDialog)
+    /// The account has no password: one of its passkeys confirms.
+    case passkey
+    /// Whether the account has a password could not be read. Nothing is asked for: any prompt
+    /// could be one the account cannot answer. The user can try again.
+    case unknown
+}
+
 @available(iOS 17.0, *)
 @Observable
 @MainActor
@@ -22,12 +33,19 @@ final class AccountViewModel {
     var shouldShowResetPasswordButton = false
     var resetPasswordButtonHidden = false
     var showPasswordResetSuccess = false
+    var showPasskeys = false
 
     private var isObserving = false
+    /// From `GET /Passkeys`; nil until that call has returned. It says whether the account has a
+    /// password and whether it is a hashed account, which the username alone cannot: an
+    /// anonymous passkey account has a `0x…` username too.
+    private var passkeyState: PasskeyAccountState?
+    /// The running deletion confirmed with a passkey.
+    private(set) var passkeyTask: Task<Void, Never>?
 
     var shouldShowAddEmailButton: Bool {
         guard let session = sessionProvider.session else { return false }
-        return session.email.isEmpty && !session.isHashAuth
+        return session.email.isEmpty && !isHashedAccount(session)
     }
 
     var shouldShowUpgradeButton: Bool {
@@ -40,7 +58,7 @@ final class AccountViewModel {
     }
 
     var accountDeletionDialog: AccountInputDialog {
-        if sessionProvider.session?.isHashAuth == true {
+        if let session = sessionProvider.session, isHashedAccount(session) {
             return .accountHash
         } else if preferencesReading.ssoProvider == "apple" {
             return .appleSSO
@@ -55,6 +73,8 @@ final class AccountViewModel {
     private let preferencesReading: any PreferencesReading
     private let logger: any LogStoring
     private let ssoManaging: any SSOManaging
+    private let passkeyManaging: any PasskeyManaging
+    private let passkeyAuthenticating: any PasskeyAuthenticating
 
     // MARK: - Init
 
@@ -63,12 +83,16 @@ final class AccountViewModel {
          accountManager: any AccountManaging,
          preferencesReading: any PreferencesReading,
          ssoManaging: any SSOManaging,
+         passkeyManaging: any PasskeyManaging,
+         passkeyAuthenticating: any PasskeyAuthenticating,
          logger: any LogStoring) {
         self.hapticFeedback = hapticFeedback
         self.sessionProvider = sessionProvider
         self.accountManager = accountManager
         self.preferencesReading = preferencesReading
         self.ssoManaging = ssoManaging
+        self.passkeyManaging = passkeyManaging
+        self.passkeyAuthenticating = passkeyAuthenticating
         self.logger = logger
 
         if let session = sessionProvider.session {
@@ -110,6 +134,8 @@ final class AccountViewModel {
             update(from: session)
             loadingState = .success
         }
+
+        await loadPasskeyState()
     }
 
     func observeSession() async {
@@ -134,6 +160,8 @@ final class AccountViewModel {
         switch action {
         case .resendEmail:
             resendConfirmationEmail()
+        case .openPasskeys:
+            showPasskeys = true
         default:
             break
         }
@@ -164,6 +192,75 @@ final class AccountViewModel {
 
     func confirmCancelAccount(password: String) {
         cancelAccount(password: password)
+    }
+
+    /// Chooses how this account confirms its deletion. An account without a password is never
+    /// asked for one: it confirms with a passkey. Against an API without passkeys the prompts
+    /// are as they always were. When the request failed, no prompt is chosen, for any kind of account: a named passkey account looks like an ordinary one and an
+    /// anonymous one like a hashed one, so a guess can ask for a password or hash that does not exist.
+    func accountDeletionMethod() async -> AccountDeletionMethod {
+        if passkeyState == nil || passkeyState == .unknown {
+            loadingState = .loading(isFullScreen: false)
+            await loadPasskeyState()
+            loadingState = .success
+        }
+
+        switch passkeyState {
+        case .known(let list):
+            return list.passwordless ? .passkey : .dialog(accountDeletionDialog)
+        case .unsupported:
+            // An API without passkeys has no passwordless accounts: the prompts are as before.
+            return .dialog(accountDeletionDialog)
+        case .unknown, .none:
+            // Apple sign-in confirms with Apple, whatever the account's passkeys are.
+            return preferencesReading.ssoProvider == "apple" ? .dialog(.appleSSO) : .unknown
+        }
+    }
+
+    /// Deletes an account without a password: a passkey sheet, then a single-use token
+    /// sent where the password would go. The deletion belongs to the screen: once the screen
+    /// is gone (`screenDisappeared`) it is not requested any more.
+    func confirmCancelAccountWithPasskey() {
+        loadingState = .loading(isFullScreen: false)
+
+        passkeyTask?.cancel()
+        passkeyTask = Task {
+            do {
+                guard let token = try await passkeyManaging.reauthenticate(with: passkeyAuthenticating) else {
+                    logger.logI("AccountViewModel", "Passkey sheet dismissed.")
+                    loadingState = .success
+                    return
+                }
+                guard !Task.isCancelled else {
+                    logger.logI("AccountViewModel", "Account screen closed; the account is not deleted.")
+                    loadingState = .success
+                    return
+                }
+                try await accountManager.cancelAccount(password: token)
+                // The account is gone on the server: sign out wherever the user is by now.
+                loadingState = .success
+                accountManager.logoutUser()
+            } catch {
+                guard !Task.isCancelled else {
+                    logger.logI("AccountViewModel", "Account screen closed during the passkey deletion: \(error)")
+                    loadingState = .success
+                    return
+                }
+                logger.logE("AccountViewModel", "Failed to delete the account with a passkey: \(error)")
+                loadingState = .error(error.localizedDescription)
+                alertMessage = AccountSettingsAlertContent(
+                    title: TextsAsset.error,
+                    message: fetchErrorMessage(from: error),
+                    buttonText: TextsAsset.okay
+                )
+            }
+        }
+    }
+
+    /// The Account screen went away: a deletion confirmed with a passkey that has not reached
+    /// the server yet must not finish, and sign the user out, from wherever they are by then.
+    func screenDisappeared() {
+        passkeyTask?.cancel()
     }
 
     func confirmCancelAccountWithAppleSSO() {
@@ -272,10 +369,24 @@ final class AccountViewModel {
 
     // MARK: - Private helpers
 
+    /// A hashed account, by the API's word when it has given it, else by the username's shape.
+    private func isHashedAccount(_ session: SessionModel) -> Bool {
+        guard case .known(let list) = passkeyState else { return session.isHashAuth }
+        return list.isHashedAccount(usernameLooksHashed: session.isHashAuth)
+    }
+
+    /// Reads the account's passkey state and rebuilds the rows that depend on it.
+    private func loadPasskeyState() async {
+        passkeyState = await passkeyManaging.accountState()
+        if let session = sessionProvider.session {
+            update(from: session)
+        }
+    }
+
     private func update(from session: SessionModel) {
         sections = [
             .init(type: .info, items: infoRows(from: session)),
-            .init(type: .plan, items: planRows(from: session)),
+            .init(type: .plan, items: AccountRowModel.planRows(from: session)),
             .init(type: .other, items: otherRows())
         ]
         accountEmailStatus = calculateEmailStatus(from: session)
@@ -288,7 +399,7 @@ final class AccountViewModel {
         var infoRows: [AccountRowModel] = [
             .init(
                 type: .textRow(
-                    title: session.isHashAuth ? TextsAsset.Authentication.hash : TextsAsset.Authentication.username,
+                    title: isHashedAccount(session) ? TextsAsset.Authentication.hash : TextsAsset.Authentication.username,
                     value: session.username
                 ),
                 action: nil,
@@ -296,7 +407,7 @@ final class AccountViewModel {
             )
         ]
 
-        guard !session.isHashAuth else { return infoRows }
+        guard !isHashedAccount(session) else { return infoRows }
 
         if session.email.isEmpty {
             infoRows.append(.init(
@@ -324,61 +435,19 @@ final class AccountViewModel {
         return infoRows
     }
 
-    private func planRows(from session: SessionModel) -> [AccountRowModel] {
-        var planRows: [AccountRowModel] = []
-
-        if session.isUserPro {
-            planRows.append(.init(
-                type: .textImageRow(
-                    title: TextsAsset.Account.plan,
-                    imageName: ImagesAsset.proUserIcon
-                ),
-                action: nil
-            ))
-        } else {
-            planRows.append(.init(
-                type: .textRow(
-                    title: TextsAsset.Account.plan,
-                    value: getUserTypeDisplayText(from: session)
-                ),
-                action: nil
-            ))
-        }
-
-        planRows.append(.init(
-            type: .textRow(
-                title: session.isPremium ? TextsAsset.Account.expiryDate : TextsAsset.Account.resetDate,
-                value: session.isPremium ? session.premiumExpiryDate : session.getNextReset()
-            ),
-            action: nil
-        ))
-
-        if !session.isUserPro {
-            planRows.append(.init(
-                type: .textRow(
-                    title: TextsAsset.Account.dataLeft,
-                    value: "\(session.getDataLeft())/\(session.getDataMax())"
-                ),
-                action: nil
-            ))
-        }
-
-        return planRows
-    }
-
     private func otherRows() -> [AccountRowModel] {
-        [
+        var rows: [AccountRowModel] = [
             .init(type: .navigation(title: TextsAsset.Account.lazyLogin,
                                     subtitle: TextsAsset.Account.lazyLoginDescription),
                   action: .openLazyLogin)
         ]
-    }
-
-    private func getUserTypeDisplayText(from session: SessionModel) -> String {
-        if session.isUserPro {
-            return session.isUserUnlimited ? TextsAsset.unlimited : TextsAsset.pro
+        // Not offered against an API that has no passkeys.
+        if passkeyState != .unsupported {
+            rows.append(.init(type: .navigation(title: TextsAsset.Passkey.title,
+                                                subtitle: TextsAsset.Passkey.rowDescription),
+                              action: .openPasskeys))
         }
-        return session.isUserCustom ? TextsAsset.General.custom : TextsAsset.Account.freeAccountDescription
+        return rows
     }
 
     private func calculateEmailStatus(from session: SessionModel) -> AccountEmailStatusType {
@@ -394,6 +463,9 @@ final class AccountViewModel {
     private func fetchErrorMessage(from error: Error) -> String {
         if case let Errors.apiError(apiError) = error {
             return apiError.errorMessage ?? TextsAsset.unknownAPIError
+        }
+        if error is PasskeyError {
+            return TextsAsset.Passkey.requestFailed
         }
         return error.localizedDescription
     }

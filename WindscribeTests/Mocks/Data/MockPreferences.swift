@@ -12,6 +12,8 @@ import Combine
 @testable import Windscribe
 
 class MockPreferences: Preferences {
+    var mockLastNodeId: Int32 = 0
+    var mockIsCustomConfigSelected = false
     var mockConnectionCount = 0
     var mockAdvanceParams: String?
     var mockLastReviewDate: Date?
@@ -256,6 +258,14 @@ class MockPreferences: Preferences {
         return false
     }
 
+    func saveLastNodeId(_ nodeId: Int32) {
+        mockLastNodeId = nodeId
+    }
+
+    func getLastNodeId() -> Int32 {
+        mockLastNodeId
+    }
+
     func saveLastNodeIP(nodeIp: String) {
         mockLastNodeIP = nodeIp
     }
@@ -328,8 +338,20 @@ class MockPreferences: Preferences {
 
     // MARK: - OpenVPN + IKEv2 Server Credentials
 
-    var mockOpenVPNCredentials: ServerCredentialsModel?
-    var mockIKEv2Credentials: ServerCredentialsModel?
+    // The repository reads these from its own executor while tests set them.
+    private let credentialsLock = NSLock()
+    private var _mockOpenVPNCredentials: ServerCredentialsModel?
+    private var _mockIKEv2Credentials: ServerCredentialsModel?
+
+    var mockOpenVPNCredentials: ServerCredentialsModel? {
+        get { credentialsLock.withLock { _mockOpenVPNCredentials } }
+        set { credentialsLock.withLock { _mockOpenVPNCredentials = newValue } }
+    }
+
+    var mockIKEv2Credentials: ServerCredentialsModel? {
+        get { credentialsLock.withLock { _mockIKEv2Credentials } }
+        set { credentialsLock.withLock { _mockIKEv2Credentials = newValue } }
+    }
 
     var saveOpenVPNCredentialsCalled = false
     func saveOpenVPNCredentials(_ credentials: ServerCredentialsModel) { saveOpenVPNCredentialsCalled = true; mockOpenVPNCredentials = credentials }
@@ -540,7 +562,7 @@ class MockPreferences: Preferences {
     }
 
     func getSelectedProtocolSync() -> String {
-        return ""
+        return mockSelectedProtocol.value ?? DefaultValues.protocol
     }
 
     func getSelectedPortSync() -> String {
@@ -610,7 +632,7 @@ class MockPreferences: Preferences {
     }
 
     func isCustomConfigSelected() -> Bool {
-        return false
+        return mockIsCustomConfigSelected
     }
 
     func getConnectionTargetType() -> Windscribe.ConnectionTargetType? {
@@ -799,6 +821,7 @@ class MockPreferences: Preferences {
         mockWireGuardServerHostname = nil
         mockWireGuardServerPublicKey = nil
         mockWireGuardServerPort = nil
+        mockWireGuardServerDatacenterId = nil
         mockWireGuardServerSupportsIPv6 = false
         mockWireGuardHashedCIDR = nil
         mockWireGuardHashedCIDRv6 = nil
@@ -954,4 +977,35 @@ class MockPreferences: Preferences {
         mockDidMigrateRealmToGRDB = value
     }
 
+    // MARK: - Hydra profile
+
+    var mockHydraProfile: String?
+
+    func saveHydraProfile(_ json: String?) {
+        mockHydraProfile = json
+    }
+
+    func getHydraProfile() -> String? {
+        return mockHydraProfile
+    }
+
+    var mockHydraRequestedPort: String?
+
+    func saveHydraRequestedPort(_ port: String?) {
+        mockHydraRequestedPort = port
+    }
+
+    func getHydraRequestedPort() -> String? {
+        return mockHydraRequestedPort
+    }
+
+    var mockWireGuardServerDatacenterId: Int?
+
+    func saveWireGuardServerDatacenterId(_ id: Int?) {
+        mockWireGuardServerDatacenterId = id
+    }
+
+    func getWireGuardServerDatacenterId() -> Int? {
+        return mockWireGuardServerDatacenterId
+    }
 }

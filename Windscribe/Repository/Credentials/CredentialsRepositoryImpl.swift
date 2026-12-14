@@ -8,7 +8,6 @@
 
 import Foundation
 import RealmSwift
-import Combine
 
 actor CredentialsRepositoryImpl: @preconcurrency CredentialsRepository {
     private let apiManager: APIManager
@@ -19,9 +18,6 @@ actor CredentialsRepositoryImpl: @preconcurrency CredentialsRepository {
     private let logger: FileLogger
     private let preferences: Preferences
     private let userSessionRepository: UserSessionRepository
-    private var cancellables = Set<AnyCancellable>()
-    private var connectionMode: String?
-    private var selectedProtocol: String?
 
     private var _openVPNCrendentials: ServerCredentialsModel?
     private var _ikev2Crendentials: ServerCredentialsModel?
@@ -56,36 +52,8 @@ actor CredentialsRepositoryImpl: @preconcurrency CredentialsRepository {
     }
 
     private func loadData() {
-        preferences.getConnectionMode()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] data in
-                guard let self = self else { return }
-                Task {
-                    await self.updateConnectionMode(data)
-                }
-            }
-            .store(in: &cancellables)
-
-        preferences.getSelectedProtocol()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] data in
-                guard let self = self else { return }
-                Task {
-                    await self.updateSelectedProtocol(data)
-                }
-            }
-            .store(in: &cancellables)
-
         openVPNCrendentials = preferences.getOpenVPNCredentials()
         ikev2Crendentials = preferences.getIKEv2Credentials()
-    }
-
-    private func updateConnectionMode(_ mode: String?) {
-        connectionMode = mode
-    }
-
-    private func updateSelectedProtocol(_ protocol: String?) {
-        selectedProtocol = `protocol`
     }
 
     func getUpdatedOpenVPNCrendentials() async throws {
@@ -144,25 +112,29 @@ actor CredentialsRepositoryImpl: @preconcurrency CredentialsRepository {
                 return IKEv2ServerCredentials.self
             }
             return OpenVPNServerCredentials.self
-        } else {
-            if let connection = connectionMode, let selectedprotocol = selectedProtocol {
-                if connection == Fields.Values.manual {
-                    if selectedprotocol == VPNProtocolType.iKEv2.identifier {
-                        return IKEv2ServerCredentials.self
-                    }
-                    return OpenVPNServerCredentials.self
-                } else {
-                    if result.protocolType == VPNProtocolType.iKEv2.identifier {
-                        return IKEv2ServerCredentials.self
-                    }
-                    return OpenVPNServerCredentials.self
-                }
+        } else if preferences.getConnectionModeSync() == Fields.Values.manual {
+            let selectedProtocol: String = preferences.getSelectedProtocolSync()
+            if selectedProtocol == VPNProtocolType.iKEv2.identifier {
+                return IKEv2ServerCredentials.self
             }
+            return OpenVPNServerCredentials.self
+        } else {
+            if result.protocolType == VPNProtocolType.iKEv2.identifier {
+                return IKEv2ServerCredentials.self
+            }
+            return OpenVPNServerCredentials.self
         }
-        return OpenVPNServerCredentials.self
     }
 
-    func updateServerConfig() {
+    // Callers reach this through the @preconcurrency witness, off the actor, so hop on
+    // before touching updateTask.
+    nonisolated func updateServerConfig() {
+        Task {
+            await restartServerConfigUpdate()
+        }
+    }
+
+    private func restartServerConfigUpdate() {
         guard userSessionRepository.sessionAuth != nil else { return }
 
         // Cancel any existing update task and start a new one

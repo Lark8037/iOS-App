@@ -382,7 +382,7 @@ final class FileLoggerTests: XCTestCase {
         }
     }
 
-    func testExportIncludesAllProcessDirectoriesWithoutGlobalTimestampSort() async throws {
+    func testExportMergesProcessDirectoriesByTimestamp() async throws {
         try await withTemporaryDirectory { directory in
             let appLogger = FileLoggerImpl(
                 logDirectory: directory,
@@ -397,18 +397,57 @@ final class FileLoggerTests: XCTestCase {
 
             appLogger.logI("AppRecord", "app", flushImmediately: true)
             tunnelLogger.logI("TunnelRecord", "tunnel", flushImmediately: true)
-            _ = try await tunnelLogger.getLogData()
-            let output = try await appLogger.getLogData()
+            let viewing = try await appLogger.getLogData()
+            let submission = try await appLogger.getLogData(for: .submission)
 
             XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 1)
             XCTAssertEqual(
                 try segmentURLs(in: directory, process: .packetTunnel).count,
                 1
             )
-            XCTAssertLessThan(
-                try XCTUnwrap(output.range(of: "AppRecord")?.lowerBound),
-                try XCTUnwrap(output.range(of: "TunnelRecord")?.lowerBound)
-            )
+            for output in [viewing, submission] {
+                XCTAssertLessThan(
+                    try XCTUnwrap(output.range(of: "TunnelRecord")?.lowerBound),
+                    try XCTUnwrap(output.range(of: "AppRecord")?.lowerBound)
+                )
+            }
+        }
+    }
+
+    func testExportInterleavesConcurrentSegmentsInTimestampOrder() async throws {
+        try await withTemporaryDirectory { directory in
+            let timestamp: TimeInterval = 1_700_000_000
+            let codec = BinaryLogRecordCodec()
+            func write(_ offsets: [TimeInterval], process: LogProcess, sequence: UInt32) throws {
+                let store = FileLogSegmentWriter(baseURL: directory, process: process)
+                let segment = try store.createSegment(bucketStart: 1_699_999_200, sequence: sequence,
+                                                      header: codec.segmentHeader)
+                for offset in offsets {
+                    try store.append(codec.encode(LogRecord(timestamp: timestamp + offset, level: .info,
+                                                            module: "Test", message: "\(Int(offset)) \(process.rawValue)")), to: segment)
+                }
+            }
+            // Two app writers share one bucket, as two tvOS logger instances did, and both
+            // extensions write while the app does. Equal timestamps keep segment order.
+            try write([1, 4, 8], process: .app, sequence: 0)
+            try write([2, 6], process: .app, sequence: 1)
+            try write([3, 8], process: .packetTunnel, sequence: 0)
+            try write([5, 7], process: .wireGuardTunnel, sequence: 0)
+            let exporter = JSONLogExporter(now: { timestamp + 10 }, segments: FileLogSegmentReader(baseURL: directory),
+                                           codec: codec, metadata: TestLogMetadataProvider(), exportDirectory: directory,
+                                           readChunkBytes: 1)
+
+            for purpose in [LogExportPurpose.viewing, .submission] {
+                let artifact = try await exporter.exportLogs(for: purpose)
+                defer { try? FileManager.default.removeItem(at: artifact.url) }
+                let records = try jsonRecords(from: String(contentsOf: artifact.url, encoding: .utf8))
+                XCTAssertEqual(
+                    records.filter { $0["mod"] == "Test" }.compactMap { $0["msg"] },
+                    ["1 app", "2 app", "3 packet-tunnel", "4 app", "5 wireguard-tunnel",
+                     "6 app", "7 wireguard-tunnel", "8 app", "8 packet-tunnel"]
+                )
+                XCTAssertEqual(records.last?["mod"], "TestMetadata")
+            }
         }
     }
 
@@ -675,6 +714,99 @@ final class FileLoggerTests: XCTestCase {
         }
     }
 
+    func testClearLogsRemovesEveryProcessSegmentAndLegacyArchive() async throws {
+        try await withTemporaryDirectory { directory in
+            let timestamp: TimeInterval = 1_700_000_000
+            let legacyLogURL = directory.appendingPathComponent(
+                LegacyLogArchive.sourceFileName
+            )
+            try "legacy".write(to: legacyLogURL, atomically: true, encoding: .utf8)
+
+            let appLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .app,
+                now: { timestamp }
+            )
+            let tunnelLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .packetTunnel,
+                now: { timestamp }
+            )
+            appLogger.logI("AppRecord", "app", flushImmediately: true)
+            tunnelLogger.logI("TunnelRecord", "tunnel", flushImmediately: true)
+            XCTAssertEqual(try LegacyLogArchive.files(in: directory).count, 1)
+            XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 1)
+            XCTAssertEqual(try segmentURLs(in: directory, process: .packetTunnel).count, 1)
+
+            try await appLogger.clearLogs()
+
+            XCTAssertTrue(try LegacyLogArchive.files(in: directory).isEmpty)
+            XCTAssertTrue(try segmentURLs(in: directory, process: .app).isEmpty)
+            XCTAssertTrue(try segmentURLs(in: directory, process: .packetTunnel).isEmpty)
+            let output = try await appLogger.getLogData()
+            XCTAssertFalse(output.contains("AppRecord"))
+            XCTAssertFalse(output.contains("TunnelRecord"))
+            XCTAssertFalse(output.contains("legacy"))
+        }
+    }
+
+    func testClearLogsDiscardsBufferedRecordsAndLoggerWritesAgain() async throws {
+        try await withTemporaryDirectory { directory in
+            let logger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .app,
+                now: { 1_700_000_000 }
+            )
+            logger.logI("BeforeClear", "flushed", flushImmediately: true)
+            logger.logI("BufferedBeforeClear", "still buffered")
+
+            try await logger.clearLogs()
+            logger.logI("AfterClear", "new record", flushImmediately: true)
+
+            let output = try await logger.getLogData()
+            let modules = try jsonRecords(from: output).compactMap { $0["mod"] }
+            XCTAssertFalse(modules.contains("BeforeClear"))
+            XCTAssertFalse(modules.contains("BufferedBeforeClear"))
+            XCTAssertTrue(modules.contains("AfterClear"))
+            XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 1)
+        }
+    }
+
+    func testExtensionWriterRecreatesSegmentRemovedByHostClear() async throws {
+        try await withTemporaryDirectory { directory in
+            let timestamp: TimeInterval = 1_700_000_000
+            let appLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .app,
+                now: { timestamp }
+            )
+            let tunnelLogger = FileLoggerImpl(
+                logDirectory: directory,
+                process: .packetTunnel,
+                now: { timestamp }
+            )
+            tunnelLogger.logI("TunnelBeforeClear", "old", flushImmediately: true)
+            let removedSegment = try XCTUnwrap(
+                segmentURLs(in: directory, process: .packetTunnel).first
+            )
+
+            try await appLogger.clearLogs()
+            tunnelLogger.logI("TunnelAfterClear", "first", flushImmediately: true)
+            tunnelLogger.logI("TunnelAfterClear", "second", flushImmediately: true)
+
+            let segments = try segmentURLs(in: directory, process: .packetTunnel)
+            XCTAssertEqual(segments.count, 1)
+            XCTAssertNotEqual(segments.first, removedSegment)
+            let output = try await appLogger.getLogData()
+            let records = try jsonRecords(from: output)
+            XCTAssertFalse(records.contains { $0["mod"] == "TunnelBeforeClear" })
+            XCTAssertEqual(
+                records.filter { $0["mod"] == "TunnelAfterClear" }.compactMap { $0["msg"] },
+                ["first", "second"]
+            )
+        }
+    }
+
     func testConcurrentCallsProduceAllRecords() async throws {
         try await withTemporaryDirectory { directory in
             let logger = FileLoggerImpl(
@@ -784,7 +916,8 @@ final class FileLoggerTests: XCTestCase {
             XCTAssertEqual(store.appendCount, 2)
 
             writer.log(.info, module: "Test", message: "healthy", flushImmediately: true)
-            XCTAssertEqual(store.appendCount, 3)
+            // The healthy batch, then the note about the record lost to the failed append.
+            XCTAssertEqual(store.appendCount, 4)
             XCTAssertEqual(try Data(contentsOf: damaged.url), damagedBytes)
             XCTAssertEqual(try segmentURLs(in: directory, process: .app).count, 2)
             let exporter = JSONLogExporter(now: { timestamp }, segments: FileLogSegmentReader(baseURL: directory),
@@ -807,7 +940,35 @@ final class FileLoggerTests: XCTestCase {
             XCTAssertEqual(store.appendCount, 0)
             writer.log(.info, module: "Test", message: "healthy", flushImmediately: true)
             XCTAssertEqual(store.creationCount, 2)
-            XCTAssertEqual(store.appendCount, 1)
+            // The healthy batch, then the note about the dropped record.
+            XCTAssertEqual(store.appendCount, 2)
+        }
+    }
+
+    func testWriterReportsDroppedRecordsOnceStorageIsAvailableAgain() async throws {
+        try await withTemporaryDirectory { directory in
+            let clock = TestClock(1_700_000_000)
+            let store = UnavailableLogSegmentWriter(directory: directory)
+            let writer = SegmentedLogWriter(now: { clock.now }, codec: BinaryLogRecordCodec(),
+                                            segments: store, batchFlushInterval: 3600)
+            for message in ["locked 1", "locked 2", "locked 3"] {
+                writer.log(.info, module: "Test", message: message, flushImmediately: true)
+            }
+            XCTAssertEqual(store.appendCount, 0)
+
+            clock.now += 30
+            store.isAvailable = true
+            writer.log(.info, module: "Test", message: "unlocked", flushImmediately: true)
+            writer.log(.info, module: "Test", message: "later", flushImmediately: true)
+
+            let exporter = JSONLogExporter(now: { clock.now }, segments: FileLogSegmentReader(baseURL: directory),
+                                           codec: BinaryLogRecordCodec(), metadata: TestLogMetadataProvider(),
+                                           exportDirectory: directory)
+            let artifact = try await exporter.exportRetainedLogs()
+            let records = try jsonRecords(from: String(contentsOf: artifact.url, encoding: .utf8))
+            XCTAssertEqual(records.filter { $0["mod"] == "Test" }.compactMap { $0["msg"] }, ["unlocked", "later"])
+            XCTAssertEqual(records.filter { $0["mod"] == "FileLogger" && $0["msg"]?.hasPrefix("Log storage") == true }
+                .compactMap { $0["msg"] }, ["Log storage was unavailable for 30 s; 3 records dropped."])
         }
     }
 
@@ -994,6 +1155,8 @@ private final class BlockingLogSegmentWriter: LogSegmentWriting, @unchecked Send
         retainingAtMost _: Int
     ) throws {}
 
+    func removeAllSegments() throws {}
+
     func waitForFirstAppend() -> Bool {
         firstAppendStarted.wait(timeout: .now() + 5) == .success
     }
@@ -1045,6 +1208,54 @@ private final class FailingLogSegmentWriter: LogSegmentWriting, @unchecked Senda
 
     func removeClosedSegments(olderThan cutoff: TimeInterval, retainingAtMost maximumBytes: Int) throws {
         try store.removeClosedSegments(olderThan: cutoff, retainingAtMost: maximumBytes)
+    }
+
+    func removeAllSegments() throws {
+        try store.removeAllSegments()
+    }
+}
+
+private final class TestClock: @unchecked Sendable {
+    var now: TimeInterval
+
+    init(_ now: TimeInterval) {
+        self.now = now
+    }
+}
+
+// Rejects every segment and write until `isAvailable`, like the app group container before the first unlock.
+private final class UnavailableLogSegmentWriter: LogSegmentWriting, @unchecked Sendable {
+    // MARK: - Properties
+
+    var isAvailable = false
+    private(set) var appendCount = 0
+    private let store: FileLogSegmentWriter
+
+    // MARK: - Initializer
+
+    init(directory: URL) {
+        store = FileLogSegmentWriter(baseURL: directory, process: .app)
+    }
+
+    // MARK: - LogSegmentWriting
+
+    func createSegment(bucketStart: TimeInterval, sequence: UInt32, header: Data) throws -> LogSegment {
+        guard isAvailable else { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError) }
+        return try store.createSegment(bucketStart: bucketStart, sequence: sequence, header: header)
+    }
+
+    func append(_ data: Data, to segment: LogSegment) throws {
+        guard isAvailable else { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError) }
+        appendCount += 1
+        try store.append(data, to: segment)
+    }
+
+    func removeClosedSegments(olderThan cutoff: TimeInterval, retainingAtMost maximumBytes: Int) throws {
+        try store.removeClosedSegments(olderThan: cutoff, retainingAtMost: maximumBytes)
+    }
+
+    func removeAllSegments() throws {
+        try store.removeAllSegments()
     }
 }
 

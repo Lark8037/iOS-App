@@ -21,6 +21,7 @@ protocol AccountSettingsViewModel: PreferencesBaseViewModel {
     var accountDeletionDialog: AccountInputDialog { get }
 
     func loadSession()
+    func requestAccountDeletion(present: @escaping (AccountInputDialog) -> Void)
     func handleRowAction(_ action: AccountRowAction)
     func resetPassword()
     func confirmCancelAccountWithAppleSSO()
@@ -184,48 +185,6 @@ final class AccountSettingsViewModelImpl: PreferencesBaseViewModelImpl, AccountS
         return infoRows
     }
 
-    private func planRows(from session: SessionModel) -> [AccountRowModel] {
-        var planRows: [AccountRowModel] = []
-
-        if session.isUserPro {
-            planRows.append(.init(
-                type: .textImageRow(
-                    title: TextsAsset.Account.plan,
-                    imageName: ImagesAsset.proUserIcon
-                ),
-                action: nil
-            ))
-        } else {
-            planRows.append(.init(
-                type: .textRow(
-                    title: TextsAsset.Account.plan,
-                    value: getUserTypeDisplayText(from: session)
-                ),
-                action: nil
-            ))
-        }
-
-        planRows.append(.init(
-            type: .textRow(
-                title: session.isPremium ? TextsAsset.Account.expiryDate : TextsAsset.Account.resetDate,
-                value: session.isPremium ? session.premiumExpiryDate : session.getNextReset()
-            ),
-            action: nil
-        ))
-
-        if !session.isUserPro {
-            planRows.append(.init(
-                type: .textRow(
-                    title: TextsAsset.Account.dataLeft,
-                    value: "\(session.getDataLeft())/\(session.getDataMax())"
-                ),
-                action: nil
-            ))
-        }
-
-        return planRows
-    }
-
     private func otherRows(from session: SessionModel) -> [AccountRowModel] {
         let otherRows: [AccountRowModel] = [
             .init(type: .navigation(title: TextsAsset.Account.lazyLogin,
@@ -238,7 +197,7 @@ final class AccountSettingsViewModelImpl: PreferencesBaseViewModelImpl, AccountS
     private func buildSections(from session: SessionModel) {
         sections = [
             .init(type: .info, items: infoRows(from: session)),
-            .init(type: .plan, items: planRows(from: session)),
+            .init(type: .plan, items: AccountRowModel.planRows(from: session)),
             .init(type: .other, items: otherRows(from: session))
         ]
 
@@ -284,6 +243,40 @@ final class AccountSettingsViewModelImpl: PreferencesBaseViewModelImpl, AccountS
 
     func confirmCancelAccount(password: String) {
         cancelAccount(password: password)
+    }
+
+    /// Presents the deletion prompt, except for an account without a password: this screen has no
+    /// passkey prompt, so it says where such an account can be deleted. Against an API without
+    /// passkeys the prompt is as it always was. When the request failed, no prompt is shown, since
+    /// it could ask for a password or hash that does not exist; the user is asked to try again.
+    func requestAccountDeletion(present: @escaping (AccountInputDialog) -> Void) {
+        loadingState = .loading(isFullScreen: false)
+
+        Task { [weak self] in
+            guard let self = self else { return }
+            let state = await self.apiManager.passkeyAccountState()
+            await MainActor.run {
+                self.loadingState = .success
+                let dialog = self.accountDeletionDialog
+                switch state {
+                case .known(let list) where list.passwordless:
+                    self.alertMessage = AccountSettingsAlertContent(
+                        title: TextsAsset.Account.cancelAccount,
+                        message: TextsAsset.Passkey.deleteElsewhereMessage,
+                        buttonText: TextsAsset.okay)
+                case .known, .unsupported:
+                    present(dialog)
+                case .unknown where dialog == .appleSSO:
+                    // Apple sign-in confirms with Apple, whatever the account's passkeys are.
+                    present(dialog)
+                case .unknown:
+                    self.alertMessage = AccountSettingsAlertContent(
+                        title: TextsAsset.error,
+                        message: TextsAsset.Passkey.signInMethodUnknown,
+                        buttonText: TextsAsset.okay)
+                }
+            }
+        }
     }
 
     func confirmCancelAccountWithAppleSSO() {
@@ -423,14 +416,6 @@ final class AccountSettingsViewModelImpl: PreferencesBaseViewModelImpl, AccountS
                     )
                 }
             }
-        }
-    }
-
-    private func getUserTypeDisplayText(from session: SessionModel) -> String {
-        if session.isUserPro {
-            return session.isUserUnlimited ? TextsAsset.unlimited : TextsAsset.pro
-        } else {
-            return session.isUserCustom ? TextsAsset.General.custom : TextsAsset.Account.freeAccountDescription
         }
     }
 

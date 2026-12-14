@@ -34,10 +34,21 @@ final class UnblockWgParamsRecordTests: XCTestCase {
         )
 
         XCTAssertEqual(model.getOpenVPNIConfigText(), [
-            "<i1><b 0A0B> <t></i1>",
-            "<i3><rc 8> drop punctuation</i3>",
-            "<i5>tail</i5>"
+            "i1 \"<b 0A0B> <t>\"",
+            "i3 \"<rc 8> drop punctuation\"",
+            "i5 \"tail\""
         ])
+    }
+
+    func testOpenVPNIConfigLineMatchesBothFormatsOnly() {
+        XCTAssertTrue(UnblockWgParams.isOpenVPNIConfigLine("i1 \"<b 0A0B>\""))
+        XCTAssertTrue(UnblockWgParams.isOpenVPNIConfigLine("i5 \"tail\""))
+        XCTAssertTrue(UnblockWgParams.isOpenVPNIConfigLine("<i2><r 16></i2>"))
+        XCTAssertTrue(UnblockWgParams.isOpenVPNIConfigLine("</i3>"))
+        XCTAssertFalse(UnblockWgParams.isOpenVPNIConfigLine("ifconfig 10.0.0.1 10.0.0.2"))
+        XCTAssertFalse(UnblockWgParams.isOpenVPNIConfigLine("inactive 3600"))
+        XCTAssertFalse(UnblockWgParams.isOpenVPNIConfigLine("i6 \"<t>\""))
+        XCTAssertFalse(UnblockWgParams.isOpenVPNIConfigLine("remote 1.2.3.4 443"))
     }
 
     func testRoundTrip() throws {

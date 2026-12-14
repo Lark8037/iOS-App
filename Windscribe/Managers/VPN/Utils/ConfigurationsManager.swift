@@ -86,6 +86,17 @@ class ConfigurationsManager {
     /// Wait for disconnect event after manager is disabled.
     let disconnectWaitTimeout = 5.0
 
+    /// A config build that starts this soon after a tunnel stopped is retried once if it can't reach the API.
+    let tunnelStopRetryWindow = 5.0
+
+    /// When a running tunnel was last stopped.
+    var tunnelStoppedAt: Date? {
+        get { tunnelStopLock.withLock { _tunnelStoppedAt } }
+        set { tunnelStopLock.withLock { _tunnelStoppedAt = newValue } }
+    }
+    private var _tunnelStoppedAt: Date?
+    private let tunnelStopLock = NSLock()
+
     /// Max timeout for each connection.
     func getMaxTimeout(proto: String) -> Double {
         if proto == TextsAsset.openVPN {
@@ -94,12 +105,6 @@ class ConfigurationsManager {
             return 20
         }
     }
-
-    /// Number of times to retry connectivity test
-    let maxConnectivityTestAttempts = 3
-
-    /// Delay between connectivity test attempt.
-    let delayBetweenConnectivityAttempts: UInt64 = 500_000_000
 
     /// NETunnelProvider mangers safe for concurrent use.
     var wgTunnelManager: NETunnelProviderManager?
@@ -161,19 +166,60 @@ class ConfigurationsManager {
 
         guard let tunnels = tunnels else { return }
         tunnelManagerLock.withLock {
-            wgTunnelManager = tunnels.first { $0.protocolConfiguration?.username == VPNProtocolType.wireGuard.identifier }
-            opTunnelManager = tunnels.first { $0.protocolConfiguration?.username == TextsAsset.openVPN }
+            let loadedWireGuard = tunnels.first { $0.protocolConfiguration?.username == VPNProtocolType.wireGuard.identifier }
+            let loadedOpenVPN = tunnels.first { $0.protocolConfiguration?.username == TextsAsset.openVPN }
+            logCachedManagerReplacement(name: VPNProtocolType.wireGuard.identifier, cached: wgTunnelManager, loaded: loadedWireGuard)
+            logCachedManagerReplacement(name: TextsAsset.openVPN, cached: opTunnelManager, loaded: loadedOpenVPN)
+            wgTunnelManager = loadedWireGuard
+            opTunnelManager = loadedOpenVPN
         }
     }
 
-    /// Cache OpenVPN and wireguard managers when first configured.
-    func cacheTunnelManager(manager: NEVPNManager) {
-        tunnelManagerLock.withLock {
-            if manager.protocolConfiguration?.username == TextsAsset.openVPN &&  opTunnelManager == nil {
-                opTunnelManager = manager as? NETunnelProviderManager
+    /// Records when a reload swaps a cached tunnel manager for a different instance. Status
+    /// notifications come from the started instance, so a swap can leave it untracked.
+    private func logCachedManagerReplacement(name: String,
+                                             cached: NETunnelProviderManager?,
+                                             loaded: NETunnelProviderManager?) {
+        guard let cached, cached !== loaded else { return }
+        let loadedId = loaded.map { managerId($0) } ?? "none"
+        logger.logI("VPNConfiguration",
+                    "Tunnel manager cache replaced: manager=\(name) old=\(managerId(cached)) new=\(loadedId) old_status=\(cached.connection.status.rawValue)")
+    }
+
+    /// Short per-instance identifier for correlating manager instances across log lines.
+    func managerId(_ manager: NEVPNManager) -> String {
+        String(UInt(bitPattern: ObjectIdentifier(manager).hashValue), radix: 16)
+    }
+
+    /// Records which manager instance is starting the tunnel, and whether the status lookup reads it.
+    func logStartingManager(_ manager: NEVPNManager, attemptId: String) {
+        let cached: String = tunnelManagerLock.withLock {
+            switch manager.protocolConfiguration?.username {
+            case VPNProtocolType.wireGuard.identifier: return "\(manager === wgTunnelManager)"
+            case TextsAsset.openVPN: return "\(manager === opTunnelManager)"
+            default: return "n/a"
             }
-            if manager.protocolConfiguration?.username == VPNProtocolType.wireGuard.identifier &&  wgTunnelManager == nil {
-                wgTunnelManager = manager as? NETunnelProviderManager
+        }
+        let tracked = managers.contains { $0 === manager }
+        logger.logI("VPNConfiguration",
+                    "attempt_id=\(attemptId) Starting manager: manager=\(getManagerName(from: manager)) id=\(managerId(manager)) cached=\(cached) tracked=\(tracked)")
+    }
+
+    /// Caches the OpenVPN or WireGuard manager that just saved its configuration, replacing any other
+    /// instance. Saving a WireGuard configuration deletes the keychain item older instances reference,
+    /// so the status lookup must read the instance that saved it.
+    func cacheTunnelManager(manager: NEVPNManager) {
+        guard let tunnelManager = manager as? NETunnelProviderManager else { return }
+        tunnelManagerLock.withLock {
+            switch manager.protocolConfiguration?.username {
+            case TextsAsset.openVPN:
+                logCachedManagerReplacement(name: TextsAsset.openVPN, cached: opTunnelManager, loaded: tunnelManager)
+                opTunnelManager = tunnelManager
+            case VPNProtocolType.wireGuard.identifier:
+                logCachedManagerReplacement(name: VPNProtocolType.wireGuard.identifier, cached: wgTunnelManager, loaded: tunnelManager)
+                wgTunnelManager = tunnelManager
+            default:
+                break
             }
         }
     }
@@ -384,12 +430,13 @@ class ConfigurationsManager {
 
     // MARK: - Failed Node Tracking
 
-    /// Adds the failed node hostname to the exclusion list for current location session
-    func updateFailedNode() {
-        if let hostname = preferences.getLastNodeIP() {
-            failedServerHostnames.insert(hostname)
-            logger.logI("ConfigurationsManager", "Added failed node: \(hostname), total failed: \(failedServerHostnames.count)")
-        }
+    /// Adds the failed node hostname to the exclusion list for current location session.
+    /// A custom config has no node of ours; the last node belongs to an earlier location and is left alone.
+    func updateFailedNode(locationID: String) {
+        guard locationsManager.getConnectionTargetType(id: locationID) != .custom,
+              let hostname = preferences.getLastNodeIP() else { return }
+        failedServerHostnames.insert(hostname)
+        logger.logI("ConfigurationsManager", "Added failed node: \(hostname), total failed: \(failedServerHostnames.count)")
     }
 
     /// Clears all failed servers and resets protocol tracking (called on success, location change, or protocol change)

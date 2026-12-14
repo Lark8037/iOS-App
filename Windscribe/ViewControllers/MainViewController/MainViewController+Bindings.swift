@@ -72,6 +72,17 @@ extension MainViewController {
             }
             .store(in: &cancellables)
 
+        vpnConnectionViewModel.showHydraFailureTrigger
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] alert in
+                guard let self = self else { return }
+                self.viewModel.showSimpleAlert(viewController: self,
+                                               title: alert.title,
+                                               message: alert.message,
+                                               buttonText: TextsAsset.okay)
+            }
+            .store(in: &cancellables)
+
         viewModel.wifiNetwork.combineLatest(vpnConnectionViewModel.selectedProtoPort)
             .sink { [weak self] (network, protocolPort) in
                 self?.refreshProtocol(from: network, with: protocolPort)
@@ -356,6 +367,13 @@ extension MainViewController {
             .sink { [weak self] in
                 guard let self = self else { return }
                 self.popupRouter?.routeTo(to: .enterCredentials(config: $0, isUpdating: true), from: self)
+            }
+            .store(in: &cancellables)
+
+        customConfigPickerViewModel.showEnterCredentialsTrigger
+            .sink { [weak self] in
+                guard let self = self else { return }
+                self.popupRouter?.routeTo(to: .enterCredentials(config: $0, isUpdating: false), from: self)
             }
             .store(in: &cancellables)
 

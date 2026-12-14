@@ -14,6 +14,7 @@ protocol LogStoring: Sendable {
     func logD(_ tag: String, _ message: String)
     func getLogData() async throws -> String
     func getLogData(for purpose: LogExportPurpose) async throws -> String
+    func clearLogs() async throws
 }
 
 /// Adapter wrapping the legacy `FileLogger`.
@@ -42,5 +43,9 @@ final class LegacyLogStore: LogStoring, Sendable {
 
     func getLogData(for purpose: LogExportPurpose) async throws -> String {
         try await legacy.getLogData(for: purpose)
+    }
+
+    func clearLogs() async throws {
+        try await legacy.clearLogs()
     }
 }

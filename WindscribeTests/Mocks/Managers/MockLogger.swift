@@ -14,10 +14,10 @@ class MockLogger: FileLogger {
     var logDirectory: URL?
 
     // Call tracking properties
-    var logDCalled = false
-    var logICalled = false
-    var logECalled = false
-    var logWSNetCalled = false
+    var logDCalled: Bool { lock.withLock { _logDCalled } }
+    var logICalled: Bool { lock.withLock { _logICalled } }
+    var logECalled: Bool { lock.withLock { _logECalled } }
+    var logWSNetCalled: Bool { lock.withLock { _logWSNetCalled } }
     var lastLogDTag: String?
     var lastLogDMessage: String?
     var lastLogITag: String?
@@ -29,6 +29,10 @@ class MockLogger: FileLogger {
 
     // Guards the tracking state so the mock is safe under concurrent logging.
     private let lock = NSLock()
+    private var _logDCalled = false
+    private var _logICalled = false
+    private var _logECalled = false
+    private var _logWSNetCalled = false
 
     func getLogData() async throws -> String {
         return "Test Logs"
@@ -37,6 +41,8 @@ class MockLogger: FileLogger {
     func getLogData(for _: LogExportPurpose) async throws -> String {
         return "Test Logs"
     }
+
+    func clearLogs() async throws {}
 
     func logDeviceInfo() {}
 
@@ -65,7 +71,7 @@ class MockLogger: FileLogger {
     }
 
     func logWSNet(_ message: String) {
-        lock.withLock { logWSNetCalled = true }
+        lock.withLock { _logWSNetCalled = true }
         print("[MOCK LOGGER WSNET] \(message)")
     }
 
@@ -83,7 +89,7 @@ class MockLogger: FileLogger {
 
     private func recordD(_ tag: String, _ message: String) {
         lock.withLock {
-            logDCalled = true
+            _logDCalled = true
             lastLogDTag = tag
             lastLogDMessage = message
         }
@@ -92,7 +98,7 @@ class MockLogger: FileLogger {
 
     private func recordI(_ tag: String, _ message: String) {
         lock.withLock {
-            logICalled = true
+            _logICalled = true
             lastLogITag = tag
             lastLogIMessage = message
             infoMessages.append(message)
@@ -102,7 +108,7 @@ class MockLogger: FileLogger {
 
     private func recordE(_ tag: String, _ message: String) {
         lock.withLock {
-            logECalled = true
+            _logECalled = true
             lastLogETag = tag
             lastLogEMessage = message
             errorMessages.append(message)
@@ -113,10 +119,10 @@ class MockLogger: FileLogger {
     // Test helper method
     func reset() {
         lock.withLock {
-            logDCalled = false
-            logICalled = false
-            logECalled = false
-            logWSNetCalled = false
+            _logDCalled = false
+            _logICalled = false
+            _logECalled = false
+            _logWSNetCalled = false
             lastLogDTag = nil
             lastLogDMessage = nil
             lastLogITag = nil

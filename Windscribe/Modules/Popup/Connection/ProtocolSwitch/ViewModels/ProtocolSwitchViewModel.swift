@@ -38,6 +38,8 @@ final class ProtocolSwitchViewModelImpl: ProtocolSwitchViewModel, ObservableObje
     private let wifiNetworkRepository: WifiNetworkRepository
     private let logger: FileLogger
     private let wifiManager: WifiManager
+    private let hydraProtocolChecking: HydraProtocolChecking
+    private let alertManager: AlertManager
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -53,7 +55,9 @@ final class ProtocolSwitchViewModelImpl: ProtocolSwitchViewModel, ObservableObje
         vpnManager: VPNManager,
         wifiNetworkRepository: WifiNetworkRepository,
         logger: FileLogger,
-        wifiManager: WifiManager
+        wifiManager: WifiManager,
+        hydraProtocolChecking: HydraProtocolChecking,
+        alertManager: AlertManager
     ) {
         self.lookAndFeelRepository = lookAndFeelRepository
         self.protocolManager = protocolManager
@@ -62,6 +66,8 @@ final class ProtocolSwitchViewModelImpl: ProtocolSwitchViewModel, ObservableObje
         self.wifiNetworkRepository = wifiNetworkRepository
         self.logger = logger
         self.wifiManager = wifiManager
+        self.hydraProtocolChecking = hydraProtocolChecking
+        self.alertManager = alertManager
 
         isDarkMode = lookAndFeelRepository.isDarkMode
 
@@ -187,6 +193,14 @@ final class ProtocolSwitchViewModelImpl: ProtocolSwitchViewModel, ObservableObje
             }
 
         case .normal, .nextUp:
+            // A hydra-fronted location only works with WireGuard: say so instead of quietly connecting with WireGuard.
+            if case let .hydraNeedsWireGuard(location)? = hydraProtocolChecking.hydraRefusal(forProtocol: protocolItem.protocolName) {
+                shouldDismiss = true
+                alertManager.showSimpleAlert(title: TextsAsset.Connection.hydraNeedsWireGuardTitle,
+                                             message: String(format: TextsAsset.Connection.hydraNeedsWireGuardMessage, location),
+                                             buttonText: TextsAsset.okay)
+                return
+            }
             // User manually selected a protocol to connect with
             let connectionType: ConnectionType = .failover
             protocolSelectionTrigger.send((protocolItem.protocolPort, connectionType))

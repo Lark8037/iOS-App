@@ -45,10 +45,12 @@ class Network: Assembly {
     func assemble(container: Swinject.Container) {
         container.injectCore(process: .app)
         container.register(APIUtilService.self) { r in
-            APIUtilServiceImpl(
+            let vpnStateRepository = r.resolve(VPNStateRepository.self)!
+            return APIUtilServiceImpl(
                 serverAPI: r.resolve(WSNetServerAPIType.self)!,
                 bridgeAPI: r.resolve(WSNetBridgeAPIType.self)!,
-                promptPresenter: r.resolve(AlertManager.self)!
+                promptPresenter: r.resolve(AlertManager.self)!,
+                isTunnelConnected: { vpnStateRepository.isConnected() }
             )
         }.inObjectScope(.userScope)
         container.register(ConnectivityManager.self) { r in
@@ -113,7 +115,7 @@ class Repository: Assembly {
                                    logger: r.resolve(FileLogger.self)!)
         }.inObjectScope(.userScope)
         container.register(IPRepository.self) { r in
-            IPRepositoryImpl(apiManager: r.resolve(APIManager.self)!, localDatabase: r.resolve(LocalDatabase.self)!, preferences: r.resolve(Preferences.self)!, logger: logger)
+            IPRepositoryImpl(apiManager: r.resolve(APIManager.self)!, localDatabase: r.resolve(LocalDatabase.self)!, preferences: r.resolve(Preferences.self)!, vpnStateRepository: r.resolve(VPNStateRepository.self)!, logger: logger)
         }.inObjectScope(.userScope)
         container.register(MobilePlanRepository.self) { r in
             MobilePlanRepositoryImpl(
@@ -421,7 +423,8 @@ class Managers: Assembly {
         container.register(LegacySSOManaging.self) { r in
             SSOManager(logger: r.resolve(FileLogger.self)!,
                        apiManager: r.resolve(APIManager.self)!,
-                       userSessionRepository: r.resolve(UserSessionRepository.self)!)
+                       userSessionRepository: r.resolve(UserSessionRepository.self)!,
+                       wgCredentials: r.resolve(WgCredentials.self)!)
         }.inObjectScope(.userScope)
 
         container.register(LocalPingManager.self) { r in

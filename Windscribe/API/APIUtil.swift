@@ -33,6 +33,8 @@ final class APIUtilServiceImpl: APIUtilService {
     private let serverAPI: WSNetServerAPIType?
     private let bridgeAPI: WSNetBridgeAPIType?
     private let promptPresenter: PromptPresenter?
+    // Through our tunnel, requests leave from our node, so a failed failover isn't local TLS interception.
+    private let isTunnelConnected: () -> Bool
     private let sslErrorStateLock = NSLock()
     private var isIgnoreSslErrorsEnabledForRuntime = false
     private var askedToIgnoreSslErrorsForRuntime = false
@@ -45,10 +47,12 @@ final class APIUtilServiceImpl: APIUtilService {
 
     init(serverAPI: WSNetServerAPIType? = nil,
          bridgeAPI: WSNetBridgeAPIType? = nil,
-         promptPresenter: PromptPresenter? = nil) {
+         promptPresenter: PromptPresenter? = nil,
+         isTunnelConnected: @escaping () -> Bool = { false }) {
         self.serverAPI = serverAPI
         self.bridgeAPI = bridgeAPI
         self.promptPresenter = promptPresenter
+        self.isTunnelConnected = isTunnelConnected
         resetIgnoreSslErrorsForRuntime()
     }
 
@@ -93,7 +97,7 @@ final class APIUtilServiceImpl: APIUtilService {
             func attemptCall() {
                 _ = apiCall { statusCode, responseData in
                     if let wsNetError = WSNetErrors(rawValue: statusCode)?.error {
-                        if wsNetError == .failOverFailed, self.markSSLErrorPromptAskedIfNeeded() {
+                        if wsNetError == .failOverFailed, !self.isTunnelConnected(), self.markSSLErrorPromptAskedIfNeeded() {
                             Task {
                                 let shouldRetry = await self.shouldRetryAfterSSLErrorPrompt()
                                 guard shouldRetry else {

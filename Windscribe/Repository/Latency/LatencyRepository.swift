@@ -45,6 +45,7 @@ class LatencyRepositoryImpl: LatencyRepository {
     private let staticIpRepository: StaticIpRepository
     private let locationListRepository: LocationListRepository
     private let latencyLoadLock = NSLock()
+    private let startUptime = ProcessInfo.processInfo.systemUptime
 
     let latency = CurrentValueSubject<[PingDataModel], Never>([])
     let latencyUpdatedTrigger = PassthroughSubject<Void, Never>()
@@ -52,8 +53,6 @@ class LatencyRepositoryImpl: LatencyRepository {
     private let favList = CurrentValueSubject<[FavouriteModel], Never>([])
     private var observingBestLocation = false
     private var cancellables = Set<AnyCancellable>()
-    private var startTimeStamp = Date()
-    private var hasPassedInitialTimer = false
     private var isLoadingLatency = false
     private var wasLatencyLoadCancelled = false
     private var currentLatencyTask: Task<[PingDataModel], Never>?
@@ -137,22 +136,20 @@ class LatencyRepositoryImpl: LatencyRepository {
     }
 
     func loadLatency() async {
+        // If the app launches and the VPN is connected the app does not know straight away
+        // that it is connected, we wait 1 sec until eveything is loaded an then we can
+        // load the latencies, otherwise it will get the latency of the connected location.
+        // The wait comes before the in-progress flag so requests made during it collapse into one load.
+        let remainingLaunchDelay = 1 - (ProcessInfo.processInfo.systemUptime - startUptime)
+        if remainingLaunchDelay > 0 {
+            try? await Task.sleep(nanoseconds: UInt64(remainingLaunchDelay * 1_000_000_000))
+        }
+
         guard beginLatencyLoad() else {
             logger.logI("LatencyRepositoryImpl", "Latency update already in progress, skipping duplicate request.")
             return
         }
         defer { finishLatencyLoad() }
-
-        // If the app launches and the VPN is connected the app does not know straight away
-        // that it is connected, we wait 1 sec until eveything is loaded an then we can
-        // load the latencies, otherwise it will get the latency of the connected location
-        let timeSince = Date().timeIntervalSince(startTimeStamp)
-        guard timeSince >= 1 || hasPassedInitialTimer else {
-            try? await Task.sleep(nanoseconds: 50_000_000)
-            await loadLatency()
-            return
-        }
-        hasPassedInitialTimer = true
 
         guard vpnStateRepository.isDisconnected() else {
             logger.logI("LatencyRepositoryImpl", "Latency update skipped - VPN is not disconnected.")

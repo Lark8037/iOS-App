@@ -266,7 +266,8 @@ class ViewModels: Assembly {
                 logger: r.resolve(FileLogger.self)!,
                 lookAndFeelRepository: r.resolve(LookAndFeelRepositoryType.self)!,
                 vpnManager: r.resolve(VPNManager.self)!,
-                customConfigRepository: r.resolve(CustomConfigRepository.self)!)
+                customConfigRepository: r.resolve(CustomConfigRepository.self)!,
+                locationsManager: r.resolve(LocationsManager.self)!)
         }.inObjectScope(.transient)
 
         container.register((any MaintananceLocationViewModel).self) { r in
@@ -292,7 +293,9 @@ class ViewModels: Assembly {
                 vpnManager: r.resolve(VPNManager.self)!,
                 wifiNetworkRepository: r.resolve(WifiNetworkRepository.self)!,
                 logger: r.resolve(FileLogger.self)!,
-                wifiManager: r.resolve(WifiManager.self)!
+                wifiManager: r.resolve(WifiManager.self)!,
+                hydraProtocolChecking: r.resolve(ConfigurationsManager.self)!,
+                alertManager: r.resolve(AlertManager.self)!
             )
         }.inObjectScope(.transient)
 
@@ -391,7 +394,8 @@ class ViewModels: Assembly {
                                 privacyStateManager: r.resolve(PrivacyStateManaging.self)!,
                                 sessionManager: r.resolve(SessionManager.self)!,
                                 userSessionRepository: r.resolve(UserSessionRepository.self)!,
-                                locationListRepository: r.resolve(LocationListRepository.self)!)
+                                locationListRepository: r.resolve(LocationListRepository.self)!,
+                                hydraProtocolChecking: r.resolve(ConfigurationsManager.self)!)
         }.inObjectScope(.transient)
         container.register(ListSelectionViewModelType.self) { r in
             ListSelectionViewModel(

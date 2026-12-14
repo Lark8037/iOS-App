@@ -238,10 +238,9 @@ class PreferencesTests: XCTestCase {
         let connectionMode = preferences.getConnectionModeSync()
         XCTAssertEqual(connectionMode, Fields.Values.manual, "Connection mode should default to manual")
 
-        // For protocol and port sync methods, the non-optional versions return ""
         // Note: Swift may resolve to either the String or String? version depending on context
         let protocolSync: String = preferences.getSelectedProtocolSync()
-        XCTAssertEqual(protocolSync, "", "Non-optional getSelectedProtocolSync should return empty string")
+        XCTAssertEqual(protocolSync, VPNProtocolType.wireGuard.identifier, "Protocol should default to WireGuard")
 
         let portSync: String = preferences.getSelectedPortSync()
         XCTAssertEqual(portSync, "", "Non-optional getSelectedPortSync should return empty string")

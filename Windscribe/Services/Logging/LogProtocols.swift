@@ -71,6 +71,7 @@ protocol LogSegmentWriting: Sendable {
         olderThan cutoff: TimeInterval,
         retainingAtMost maximumBytes: Int
     ) throws
+    func removeAllSegments() throws
 }
 
 // MARK: - LogSegmentReading

@@ -8,6 +8,7 @@
 
 import Foundation
 import Combine
+import NetworkExtension
 import Swinject
 @testable import Windscribe
 import XCTest
@@ -319,12 +320,116 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
         }
     }
 
+    func testEmptyOpenVPNTemplateFailsInsteadOfCrashing() async {
+        await assertOpenVPNTemplateIsRejected("")
+    }
+
+    func testSingleLineOpenVPNTemplateFailsInsteadOfCrashing() async {
+        await assertOpenVPNTemplateIsRejected("client")
+    }
+
+    func testShortOpenVPNTemplateWithoutX509FailsInsteadOfCrashing() async {
+        await assertOpenVPNTemplateIsRejected("client\nproto udp\nremote 192.0.2.1 443")
+    }
+
+    func testOpenVPNTemplateGetsEndpointAndX509Lines() async throws {
+        let fileDatabase = MockFileDatabase()
+        let template = ["client", "dev tun", "nobind", "persist-key", "persist-tun", "<ca>", "</ca>"].joined(separator: "\n")
+        try await fileDatabase.saveFile(data: Data(template.utf8), path: FilePaths.openVPN)
+        let sut = makeSUT(fileDatabase: fileDatabase)
+
+        let configuration = try await buildOpenVPNConfig(sut)
+        let lines = String(decoding: configuration.data, as: UTF8.self).components(separatedBy: "\n")
+
+        XCTAssertEqual(lines[2], "proto udp")
+        XCTAssertEqual(lines[3], "remote 198.51.100.1 443")
+        XCTAssertEqual(lines[4], "verify-x509-name test-x509 name")
+    }
+
+    func testFailedWireguardBuildPreservesInstalledNodeIdentity() async {
+        let preferences = MockPreferences()
+        preferences.mockLastNodeId = 987
+        let sut = makeSUT(preferences: preferences, credentialError: Errors.noResponse)
+        let settings = VPNUserSettings(killSwitch: false, allowLan: true, isRFC: true,
+                                       isCircumventCensorshipEnabled: false, onDemandRules: nil)
+
+        do {
+            _ = try await sut.buildConfig(location: "101", proto: "WireGuard", port: "443", userSettings: settings)
+            XCTFail("Credential failure should prevent configuration installation")
+        } catch {
+            XCTAssertEqual(error as? Errors, .noResponse)
+        }
+        XCTAssertEqual(preferences.getLastNodeId(), 987)
+    }
+
+    func testCancelledWireguardBuildPreservesInstalledNodeIdentity() async {
+        let preferences = MockPreferences()
+        preferences.mockLastNodeId = 987
+        let sut = makeSUT(preferences: preferences, credentialError: CancellationError())
+        let settings = VPNUserSettings(killSwitch: false, allowLan: true, isRFC: true,
+                                       isCircumventCensorshipEnabled: false, onDemandRules: nil)
+
+        do {
+            _ = try await sut.buildConfig(location: "101", proto: "WireGuard", port: "443", userSettings: settings)
+            XCTFail("Cancelled configuration must not replace installed identity")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertEqual(preferences.getLastNodeId(), 987)
+    }
+
+    func testFailedStaticAndCustomBuildsPreserveInstalledNodeIdentity() async {
+        for target: ConnectionTargetType in [.staticIP, .custom] {
+            let preferences = MockPreferences()
+            preferences.mockLastNodeId = 987
+            let sut = makeSUT(preferences: preferences, connectionTargetType: target)
+            let settings = VPNUserSettings(killSwitch: false, allowLan: true, isRFC: true,
+                                           isCircumventCensorshipEnabled: false, onDemandRules: nil)
+
+            do {
+                _ = try await sut.buildConfig(location: "101", proto: "WireGuard", port: "443", userSettings: settings)
+                XCTFail("Missing profile should fail the build")
+            } catch {
+                XCTAssertEqual(preferences.getLastNodeId(), 987)
+            }
+        }
+    }
+
+    func testCachingSavedTunnelManagerReplacesEarlierInstance() async {
+        let sut = makeSUT()
+        _ = try? await sut.getAllManagers()
+        let loadedEarlier = makeTunnelManager(username: VPNProtocolType.wireGuard.identifier)
+        let saved = makeTunnelManager(username: VPNProtocolType.wireGuard.identifier)
+        let openVPN = makeTunnelManager(username: TextsAsset.openVPN)
+
+        sut.cacheTunnelManager(manager: loadedEarlier)
+        sut.cacheTunnelManager(manager: saved)
+        sut.cacheTunnelManager(manager: openVPN)
+
+        XCTAssertTrue(sut.wgTunnelManager === saved)
+        XCTAssertTrue(sut.opTunnelManager === openVPN)
+        let managers = (try? await sut.getAllManagers()) ?? []
+        XCTAssertTrue(managers.contains { $0 === saved })
+        XCTAssertFalse(managers.contains { $0 === loadedEarlier })
+    }
+
+    private func makeTunnelManager(username: String) -> NETunnelProviderManager {
+        let manager = NETunnelProviderManager()
+        let tunnelProtocol = NETunnelProviderProtocol()
+        tunnelProtocol.username = username
+        manager.protocolConfiguration = tunnelProtocol
+        return manager
+    }
+
     private func makeSUT(
         servers: [ServerMachineModel]? = nil,
         forcedServer: String? = nil,
-        pinnedServer: String? = nil
+        pinnedServer: String? = nil,
+        fileDatabase: FileDatabase = MockFileDatabase(),
+        preferences: MockPreferences = MockPreferences(),
+        connectionTargetType: ConnectionTargetType = .server,
+        credentialError: Error? = nil
     ) -> ConfigurationsManager {
-        let preferences = MockPreferences()
         preferences.mockPrivacyPopupAccepted = true
 
         let servers = servers ?? [makeServer(id: 1, hostname: "pro-location-001.windscribe.com")]
@@ -358,7 +463,7 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
         )
 
         let locationsManager = MockLocationsManager()
-        locationsManager.mockConnectionTargetType = .server
+        locationsManager.mockConnectionTargetType = connectionTargetType
         locationsManager.mockLocation = (location, datacenter)
 
         let userSessionRepository = MockUserSessionRepository()
@@ -382,13 +487,17 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
             username: "dXNlcg==",
             password: "cGFzc3dvcmQ="
         )
+        credentialsRepository.openVPNCrendentials = ServerCredentialsModel(
+            username: "dXNlcg==",
+            password: "cGFzc3dvcmQ="
+        )
 
         return ConfigurationsManager(
             logger: MockLogger(),
             keychainDb: ConfigurationsManagerAccessKeyChainDatabase(),
-            fileDatabase: MockFileDatabase(),
+            fileDatabase: fileDatabase,
             advanceRepository: advanceRepository,
-            wgRepository: ConfigurationsManagerAccessWireguardConfigRepository(),
+            wgRepository: ConfigurationsManagerAccessWireguardConfigRepository(error: credentialError),
             wgCredentials: MockWgCredentials(),
             preferences: preferences,
             locationsManager: locationsManager,
@@ -439,6 +548,40 @@ final class ConfigurationsManagerAccessValidationTests: XCTestCase {
         )
         return try XCTUnwrap(configuration as? IKEv2VPNConfiguration)
     }
+
+    private func buildOpenVPNConfig(_ sut: ConfigurationsManager) async throws -> OpenVPNConfiguration {
+        let configuration = try await sut.buildConfig(
+            location: "101",
+            proto: VPNProtocolType.udp.identifier,
+            port: "443",
+            userSettings: VPNUserSettings(
+                killSwitch: false,
+                allowLan: false,
+                isRFC: false,
+                isCircumventCensorshipEnabled: false,
+                onDemandRules: []
+            )
+        )
+        return try XCTUnwrap(configuration as? OpenVPNConfiguration)
+    }
+
+    private func assertOpenVPNTemplateIsRejected(
+        _ template: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let fileDatabase = MockFileDatabase()
+        try? await fileDatabase.saveFile(data: Data(template.utf8), path: FilePaths.openVPN)
+        let sut = makeSUT(fileDatabase: fileDatabase)
+
+        do {
+            _ = try await buildOpenVPNConfig(sut)
+            XCTFail("Expected the template to be rejected", file: file, line: line)
+        } catch VPNConfigurationErrors.invalidServerConfig {
+        } catch {
+            XCTFail("Unexpected error: \(error)", file: file, line: line)
+        }
+    }
 }
 
 private final class ConfigurationsManagerAccessKeyChainDatabase: KeyChainDatabase {
@@ -449,7 +592,15 @@ private final class ConfigurationsManagerAccessKeyChainDatabase: KeyChainDatabas
 }
 
 private final class ConfigurationsManagerAccessWireguardConfigRepository: WireguardConfigRepository {
-    func getCredentials(request _: WireguardConfigRequest) async throws {}
+    private let error: Error?
+
+    init(error: Error? = nil) {
+        self.error = error
+    }
+
+    func getCredentials(request _: WireguardConfigRequest) async throws {
+        if let error { throw error }
+    }
 }
 
 private final class ConfigurationsManagerAccessIPRepository: IPRepository {
@@ -458,7 +609,7 @@ private final class ConfigurationsManagerAccessIPRepository: IPRepository {
     let currentIp = CurrentValueSubject<String?, Never>(nil)
 
     func getIp() async throws {}
-    func getIp(usePingTest: Bool) async throws {}
+    func getIp(useTunnelTest: Bool) async throws {}
 }
 
 private final class ConfigurationsManagerAccessBridgeApiRepository: BridgeApiRepository {

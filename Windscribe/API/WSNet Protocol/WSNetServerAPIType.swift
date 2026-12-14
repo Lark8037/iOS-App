@@ -96,6 +96,50 @@ protocol WSNetServerAPIType {
                           voucherCode: String,
                           callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
 
+    // MARK: Passkeys
+
+    func passkeyLoginOptions(_ callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    func passkeyRegisterOptions(_ username: String,
+                                callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    // swiftlint:disable function_parameter_count
+    func login(withPasskey credentialJson: String,
+               challengeId: String,
+               secureToken: String,
+               captchaSolution: String,
+               captchaTrailX: [NSNumber],
+               captchaTrailY: [NSNumber],
+               callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    func signup(withPasskey credentialJson: String,
+                challengeId: String,
+                referringUsername: String,
+                email: String,
+                voucherCode: String,
+                secureToken: String,
+                captchaSolution: String,
+                captchaTrailX: [NSNumber],
+                captchaTrailY: [NSNumber],
+                attestationToken: String,
+                installer: String,
+                callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    // swiftlint:enable function_parameter_count
+    func passkeys(_ authHash: String,
+                  callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    func passkeyAddOptions(_ authHash: String,
+                           currentPassword: String,
+                           callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    func addPasskey(_ authHash: String,
+                    credentialJson: String,
+                    challengeId: String,
+                    name: String,
+                    callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    func deletePasskey(_ authHash: String,
+                       passkeyId: String,
+                       callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+    func passkeyReauth(_ authHash: String,
+                       credentialJson: String,
+                       challengeId: String,
+                       callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
+
     // MARK: VPN
 
     func getLocations(_ authHash: String,
@@ -161,8 +205,6 @@ protocol WSNetServerAPIType {
     // swiftlint:enable function_parameter_count
     func debugLog(_ username: String,
                   strLog: String,
-                  callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
-    func pingTest(_ timeoutMs: UInt32,
                   callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
     func myIP(_ callback: @escaping (Int32, String) -> Void) -> WSNetCancelableCallback
     func notifications(_ authHash: String,

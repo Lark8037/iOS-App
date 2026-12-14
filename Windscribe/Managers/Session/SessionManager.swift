@@ -13,6 +13,16 @@ import Swinject
 import UIKit
 import SwiftUI
 
+enum AuthenticationMode: String {
+    case credentials
+    case loginCode = "login_code"
+    case signup
+    case ghostSignup = "ghost_signup"
+    case appleSSO = "apple_sso"
+    case passkey
+    case passkeySignup = "passkey_signup"
+}
+
 protocol SessionManager {
     func setSessionTimer()
     func listenForSessionChanges()
@@ -22,6 +32,7 @@ protocol SessionManager {
     func updateSession(_ appleID: String) async throws
     func updateSession(_ appleID: String, force: Bool) async throws
     func login(auth: String) async throws
+    func completeAuthentication(session: SessionModel, mode: AuthenticationMode) async
     func updateFrom(session: SessionModel) async
     func keepSessionUpdated()
     func updateAfterLoginIn() async
@@ -211,14 +222,19 @@ class SessionManagerImpl: SessionManager {
 
     func login(auth: String) async throws {
         var session = try await self.apiManager.getSession(sessionAuth: auth)
-        wgCredentials.delete()
         if session.sessionAuthHash.isEmpty {
             session.sessionAuthHash = auth
         }
+        wgCredentials.clearAfterAuthentication(mode: AuthenticationMode.loginCode.rawValue)
         Task {
             try? await locationListRepository.updateAll()
             await updateFrom(session: session)
         }
+    }
+
+    func completeAuthentication(session: SessionModel, mode: AuthenticationMode) async {
+        wgCredentials.clearAfterAuthentication(mode: mode.rawValue)
+        await updateFrom(session: session)
     }
 
     func updateAfterLoginIn() async {

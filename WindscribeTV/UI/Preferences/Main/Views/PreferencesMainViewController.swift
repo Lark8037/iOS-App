@@ -16,6 +16,7 @@ enum PreferencesType {
     case privacy
     case viewLog
     case sendLog
+    case clearLog
     case signOut
 
     var isPrimary: Bool {
@@ -33,6 +34,7 @@ enum PreferencesType {
         case .privacy: TextsAsset.Preferences.privacy
         case .viewLog: TextsAsset.Debug.viewLog
         case .sendLog: TextsAsset.Debug.sendLog
+        case .clearLog: TextsAsset.Debug.clearLog
         case .signOut: TextsAsset.Preferences.logout
         }
     }
@@ -54,7 +56,7 @@ class PreferencesMainViewController: PreferredFocusedViewController {
     let logView: PreferencesViewLogView = .fromNib()
     let privacyView: PreferencePrivacyView = .fromNib()
 
-    private var options: [PreferencesType] = [.general, .account, .connection, .privacy, .viewLog, .sendLog, .signOut]
+    private var options: [PreferencesType] = [.general, .account, .connection, .privacy, .viewLog, .sendLog, .clearLog, .signOut]
     private var selectedRow: Int = 0
     private var optionViews = [PreferencesOptionView]()
     private var cancellables = Set<AnyCancellable>()
@@ -198,8 +200,58 @@ class PreferencesMainViewController: PreferredFocusedViewController {
         }
     }
 
+    private func clearLogButtonTapped() {
+        logger.logD("PreferencesMainViewController", "User tapped to clear debug log.")
+        viewModel.alertManager.showYesNoAlert(viewController: self, title: TextsAsset.Debug.clearLogConfirmTitle,
+                                              message: TextsAsset.Debug.clearLogConfirmMessage,
+                                              completion: { [weak self] result in
+                                                  guard result else { return }
+                                                  self?.clearLog()
+                                              })
+    }
+
+    private func clearLog() {
+        Task { @MainActor in
+            let title: String
+            do {
+                try await logger.clearLogs()
+                title = TextsAsset.Debug.clearLogSuccess
+            } catch {
+                title = TextsAsset.Debug.clearLogFailure
+            }
+            viewLogViewModel.load()
+            helpViewModel.alertManager.showSimpleAlert(viewController: self, title: title, message: "", buttonText: TextsAsset.okay)
+        }
+    }
+
     private func handleCancelAccount() {
         Task {
+            // The TV has no passkey prompt: an account without a password is told where it can
+            // be deleted. Against an API without passkeys the password is asked for as always.
+            // When the request failed, no password is asked for, since the account may have none.
+            showLoading()
+            let state = await accountViewModel.apiCallManager.passkeyAccountState()
+            hideLoading()
+            switch state {
+            case .known(let list) where list.passwordless:
+                accountViewModel.alertManager.showSimpleAlert(
+                    viewController: self,
+                    title: TextsAsset.Account.cancelAccount,
+                    message: TextsAsset.Passkey.deleteElsewhereMessage,
+                    buttonText: TextsAsset.okay
+                )
+                return
+            case .unknown:
+                accountViewModel.alertManager.showSimpleAlert(
+                    viewController: self,
+                    title: TextsAsset.error,
+                    message: TextsAsset.Passkey.signInMethodUnknown,
+                    buttonText: TextsAsset.okay
+                )
+                return
+            case .known, .unsupported:
+                break
+            }
             logger.logD("PreferencesMainViewController", "Showing delete account popup.")
             if let password = await viewModel.alertManager.askPasswordToDeleteAccount(viewController: self),
                !password.isEmpty {
@@ -268,7 +320,7 @@ extension PreferencesMainViewController: PreferencesOptionViewDelegate {
             optionView.updateSelection(with: optionView == sender)
         }
         for item in [generalView, accountView, connnectionsView, privacyView, logView]
-            where ![PreferencesType.sendLog, PreferencesType.signOut].contains(value) {
+            where ![PreferencesType.sendLog, PreferencesType.clearLog, PreferencesType.signOut].contains(value) {
                 item.isHidden = true
         }
 
@@ -284,6 +336,7 @@ extension PreferencesMainViewController: PreferencesOptionViewDelegate {
         case .viewLog: logView.isHidden = false
             logView.scrolltoBottom()
         case .sendLog: sendLogButtonTapped(logView: sender)
+        case .clearLog: clearLogButtonTapped()
         case .signOut: signoutButtonTapped()
         }
     }

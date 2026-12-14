@@ -62,6 +62,17 @@ private struct HelpMeContentView: View {
                 dismissButton: .default(Text(alert.buttonText))
             )
         }
+        .alert(
+            TextsAsset.Debug.clearLogConfirmTitle,
+            isPresented: $bindable.isClearLogConfirmationPresented
+        ) {
+            Button(TextsAsset.cancel, role: .cancel) {}
+            Button(TextsAsset.Debug.clearLog, role: .destructive) {
+                Task { await viewModel.clearDebugLog() }
+            }
+        } message: {
+            Text(TextsAsset.Debug.clearLogConfirmMessage)
+        }
         .sheet(isPresented: $bindable.showingSafari) {
             if let url = viewModel.safariURL {
                 SafariView(url: url)
@@ -120,6 +131,16 @@ private struct HelpMeContentView: View {
                 progressText: TextsAsset.Debug.sendingLog,
                 sentText: TextsAsset.Debug.sentLog,
                 status: viewModel.sendLogStatus
+            ) {
+                viewModel.entrySelected(entry)
+            }
+
+        case let .clearDebugLog(icon, title):
+            HelpNavigationRowView(
+                isDarkMode: lookAndFeel.isDarkMode,
+                icon: icon,
+                title: title,
+                subtitle: nil
             ) {
                 viewModel.entrySelected(entry)
             }

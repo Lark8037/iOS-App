@@ -12,6 +12,8 @@
 
 #ifndef GO_CGO_GOSTRING_TYPEDEF
 typedef struct { const char *p; ptrdiff_t n; } _GoString_;
+extern size_t _GoStringLen(_GoString_ s);
+extern const char *_GoStringPtr(_GoString_ s);
 #endif
 
 #endif
@@ -44,9 +46,15 @@ typedef size_t GoUintptr;
 typedef float GoFloat32;
 typedef double GoFloat64;
 #ifdef _MSC_VER
+#if !defined(__cplusplus) || _MSVC_LANG <= 201402L
 #include <complex.h>
 typedef _Fcomplex GoComplex64;
 typedef _Dcomplex GoComplex128;
+#else
+#include <complex>
+typedef std::complex<float> GoComplex64;
+typedef std::complex<double> GoComplex128;
+#endif
 #else
 typedef float _Complex GoComplex64;
 typedef double _Complex GoComplex128;
@@ -76,8 +84,8 @@ extern "C" {
 
 extern void Initialise(GoUint8 development, GoString logFilePath);
 extern GoUint8 StartProxy(GoString listenAddress, GoString remoteAddress, GoInt tunnelType, GoInt mtu, GoUint8 extraPadding, GoString tlsServerName);
-extern void Stop();
-extern GoInt GetPrimaryListenerSocketFd();
+extern void Stop(void);
+extern GoInt GetPrimaryListenerSocketFd(void);
 
 #ifdef __cplusplus
 }

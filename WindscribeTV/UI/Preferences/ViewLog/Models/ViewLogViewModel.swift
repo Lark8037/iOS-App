@@ -14,6 +14,8 @@ protocol ViewLogViewModel {
     var logContent: CurrentValueSubject<String, Never> { get }
     var showProgress: CurrentValueSubject<Bool, Never> { get }
     var isDarkMode: CurrentValueSubject<Bool, Never> { get }
+
+    func load()
 }
 
 class ViewLogViewModelImpl: ViewLogViewModel {
@@ -29,7 +31,7 @@ class ViewLogViewModelImpl: ViewLogViewModel {
         load()
     }
 
-    private func load() {
+    func load() {
         showProgress.send(true)
         Task {
             do {

@@ -254,6 +254,7 @@ final class FavouriteListViewModelTests: XCTestCase {
             apiManager: apiManager,
             localDatabase: localDatabase,
             preferences: preferences,
+            vpnStateRepository: mockVPNStateRepository,
             logger: logger
         )
 
@@ -277,7 +278,8 @@ final class FavouriteListViewModelTests: XCTestCase {
             privacyStateManager: PrivacyStateManager(logger: logger),
             sessionManager: MockSessionManager(),
             userSessionRepository: mockUserSessionRepository,
-            locationListRepository: mockLocationListRepository
+            locationListRepository: mockLocationListRepository,
+            hydraProtocolChecking: MockHydraProtocolChecking()
         )
     }
 

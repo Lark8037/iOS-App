@@ -11,7 +11,7 @@ protocol WSNetBridgeAPIType {
     func setIgnoreSslErrors(_ ignore: Bool)
     func hasSessionToken() -> Bool
     func setApiAvailableCallback(_ callback: @escaping (Bool) -> Void)
-    func setCurrentHost(_ host: String)
+    func setCurrentNodeId(_ nodeId: Int32)
 
     func rotateIp() async throws -> (Int32, String)
     func pinIp(ip: String) async throws -> (Int32, String)
@@ -30,14 +30,26 @@ extension WSNetBridgeAPI: WSNetBridgeAPIType {
         }
     }
 
-    private func callAPIWithTimeout(apiCall: @escaping (@escaping (Int32, String) -> Void) -> WSNetCancelableCallback?) async throws -> (Int32, String)  {
+    private func callAPIWithTimeout(apiCall: @escaping (@escaping (Int32, String) -> Void) -> WSNetCancelableCallback?) async throws -> (Int32, String) {
+        try await BridgeCall.wait(timeoutNanoseconds: BridgeCall.timeoutNanoseconds, apiCall: apiCall)
+    }
+}
+
+/// Waits for one WSNet BridgeAPI call. WSNet queues bridge requests one at a time, at least 2.1 s apart, each with its
+/// own 5 s timeout, and fails them itself on a token failure or a disconnect. So the timeout here only covers a
+/// callback that never comes, and has to outlast WSNet's longest legitimate wait.
+enum BridgeCall {
+    // Token fetch, the request in flight, the 2.1 s spacing and up to three 5 s sends when the node rate-limits.
+    static let timeoutNanoseconds: UInt64 = 30_000_000_000
+
+    static func wait(timeoutNanoseconds: UInt64,
+                     apiCall: @escaping (@escaping (Int32, String) -> Void) -> WSNetCancelableCallback?) async throws -> (Int32, String) {
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Int32, String), Error>) in
             var hasResumed = false
             var cancelableCallback: WSNetCancelableCallback?
 
-            // Start timeout task
             let timeoutTask = Task {
-                try await Task.sleep(nanoseconds: 5_000_000_000)
+                try await Task.sleep(nanoseconds: timeoutNanoseconds)
                 if !hasResumed {
                     hasResumed = true
                     cancelableCallback?.cancel()
@@ -46,7 +58,6 @@ extension WSNetBridgeAPI: WSNetBridgeAPIType {
                 }
             }
 
-            // Start API call
             cancelableCallback = apiCall { statusCode, message in
                 if !hasResumed {
                     hasResumed = true

@@ -1,0 +1,5 @@
+# Lifecycle, diagnostics, battery, and termination
+
+Missing normal crash reports do not exclude jetsam/watchdog termination. Match exact source build and ask for iOS Analytics/system logs around the timestamp. Repeated network/VPN callbacks, background completion handlers, On-Demand reconnects, latency scans, timers, path monitors, widgets, and foreground work are higher-value battery leads than generic timer counts. At audited `main`, concrete code-audit suspects still included a silent-push handler that accepted but did not call its fetch completion, `fetch`/`remote-notification` background modes, a repeating session timer replaceable without prior invalidation, and missing native latency cancellation. These are suspects, not measured energy impact.
+
+Release `windscribe.log` omits debug-only `logD`; missing tap/device-info/debug messages is expected. Location identity is IDs/hostnames, not city names. Separate host-app and extension tags, timeline provider state, and redact auth hashes, configs/keys, receipts, device IDs, and network addresses unless essential.

@@ -41,10 +41,12 @@ protocol ProtocolManagerType {
     func getProtocol() -> ProtocolPort
     func onProtocolFail() async
     func onUserSelectProtocol(proto: ProtocolPort, connectionType: ConnectionType)
+    func useProtocol(named protocolName: String)
     func resetGoodProtocol()
     func onConnectStateChange(state: NEVPNStatus)
     func saveCurrentWifiNetworks()
     func cancelFailoverTimer()
+    func stopFailoverCountdown()
 }
 
 class ProtocolManager: ProtocolManagerType {
@@ -382,6 +384,14 @@ class ProtocolManager: ProtocolManagerType {
         )
     }
 
+    /// The app's pick was turned into `protocolName` (a hydra-fronted location connects with WireGuard only): make it the
+    /// current protocol, so the header, the list and the preferred-protocol prompt show it, without another connect.
+    func useProtocol(named protocolName: String) {
+        logger.logI("ProtocolManager", "Using \(protocolName) for this connection.")
+        setPriority(proto: protocolName)
+        currentProtocolSubject.send(getFirstProtocol())
+    }
+
     /// Resetting good Protocol after 12 hours(43200 seconds).
     @objc func resetGoodProtocol() {
         if goodProtocol != nil {
@@ -612,5 +622,15 @@ extension ProtocolManager {
 
         // Stop the timer
         stopCountdownTimer()
+    }
+
+    /// Stops a running failover countdown without changing protocol priority, so a connection
+    /// the user started can't be replaced when the countdown ends.
+    func stopFailoverCountdown() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.countdownTimer != nil else { return }
+            self.logger.logI("ProtocolManager", "User started a connection - stopping failover countdown")
+            self.stopCountdownTimer()
+        }
     }
 }

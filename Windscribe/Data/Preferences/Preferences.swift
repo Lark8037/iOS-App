@@ -168,6 +168,8 @@ protocol Preferences: Sendable {
     func getConnectionTargetType(id: String) -> ConnectionTargetType?
     func saveLastNodeIP(nodeIp: String)
     func getLastNodeIP() -> String?
+    func saveLastNodeId(_ nodeId: Int32)
+    func getLastNodeId() -> Int32
     func saveIgnorePinIP(status: Bool)
     func getIgnorePinIP() -> Bool
 
@@ -299,4 +301,14 @@ protocol Preferences: Sendable {
     // Proxy info
     func getTlsServerName() -> String?
     func saveTlsServerName(value: String)
+
+    // Hydra profile: `HydraProfile` as JSON, saved after the profile file was validated at import
+    func saveHydraProfile(_ json: String?)
+    func getHydraProfile() -> String?
+    // WireGuard port the app chose when a hydra entry replaced it; nil when the node is dialled directly.
+    func saveHydraRequestedPort(_ port: String?)
+    func getHydraRequestedPort() -> String?
+    // Id of the datacenter the saved WireGuard peer belongs to; nil for a static IP.
+    func saveWireGuardServerDatacenterId(_ id: Int?)
+    func getWireGuardServerDatacenterId() -> Int?
 }

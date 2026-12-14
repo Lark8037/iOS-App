@@ -47,6 +47,17 @@ struct HelpSettingsView: View {
                 message: Text(alert.message),
                 dismissButton: .default(Text(alert.buttonText)))
         }
+        .alert(
+            TextsAsset.Debug.clearLogConfirmTitle,
+            isPresented: $viewModel.isClearLogConfirmationPresented
+        ) {
+            Button(TextsAsset.cancel, role: .cancel) {}
+            Button(TextsAsset.Debug.clearLog, role: .destructive) {
+                viewModel.clearDebugLog()
+            }
+        } message: {
+            Text(TextsAsset.Debug.clearLogConfirmMessage)
+        }
         .sheet(item: $viewModel.safariURL) { url in
             SafariView(url: url)
         }
@@ -106,6 +117,13 @@ struct HelpSettingsView: View {
                                  sentText: TextsAsset.Debug.sentLog,
                                  status: viewModel.sendLogStatus) {
                 viewModel.entrySelected(.sendDebugLog(icon: icon, title: title))
+            }
+        case let .clearDebugLog(icon, title):
+            HelpNavigationRowView(isDarkMode: viewModel.isDarkMode,
+                                  icon: icon,
+                                  title: title,
+                                  subtitle: nil) {
+                viewModel.entrySelected(.clearDebugLog(icon: icon, title: title))
             }
         }
     }

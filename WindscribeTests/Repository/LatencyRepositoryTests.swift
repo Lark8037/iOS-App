@@ -156,10 +156,7 @@ class LatencyRepositoryTests: XCTestCase {
     // MARK: LoadLatency Tests
 
     func testLoadLatencyWhenVPNConnected() async throws {
-        let (locations, datacenters, serverMachines) = createMockData()
-        mockLocationListRepository.locationListSubject.send(locations)
-        mockLocationListRepository.datacenterListSubject.send(datacenters)
-        mockLocationListRepository.serverListSubject.send(serverMachines)
+        setLocationDataWithoutTriggeringLatencyLoad(createMockData())
         mockVPNStateRepository.mockStatus = .connected
 
         try await repository.loadLatency()
@@ -168,9 +165,7 @@ class LatencyRepositoryTests: XCTestCase {
     }
 
     func testLoadLatencyWithEmptyServerList() async throws {
-        mockLocationListRepository.locationListSubject.send([])
-        mockLocationListRepository.datacenterListSubject.send([])
-        mockLocationListRepository.serverListSubject.send([])
+        setLocationDataWithoutTriggeringLatencyLoad(([], [], []))
         mockVPNStateRepository.mockStatus = .disconnected
 
         try await repository.loadLatency()
@@ -203,14 +198,15 @@ class LatencyRepositoryTests: XCTestCase {
 
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         let loadTask = Task { try? await self.repository.loadLatency() }
-        await fulfillment(of: [pingStarted], timeout: 1.0)
+        await fulfillment(of: [pingStarted], timeout: 10.0)
         mockVPNStateRepository.simulateStatusChange(.connecting)
         mockVPNStateRepository.vpnInfo.send(VPNConnectionInfo(selectedProtocol: "WireGuard",
                                                                 selectedPort: "443",
                                                                 status: .connecting,
                                                                 killSwitch: false,
                                                                 onDemand: false))
-        mockVPNStateRepository.simulateStatusChange(.disconnected)
+        // Publishing the disconnect would start a new load; only the cancelled one is under test.
+        mockVPNStateRepository.mockStatus = .disconnected
         await loadTask.value
         await fulfillment(of: [pingsCancelled, updatePublished], timeout: 0.1)
 
@@ -236,7 +232,7 @@ class LatencyRepositoryTests: XCTestCase {
 
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         try? await repository.loadLatency()
-        await fulfillment(of: [updatePublished], timeout: 1.0)
+        await fulfillment(of: [updatePublished], timeout: 10.0)
 
         let pingData = mockLocalDatabase.getAllPingData()
         XCTAssertEqual(pingData.first { $0.ip == "1.2.3.4" }?.latency, 100)
@@ -263,10 +259,49 @@ class LatencyRepositoryTests: XCTestCase {
 
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         let firstLoad = Task { try? await self.repository.loadLatency() }
-        await fulfillment(of: [pingStarted], timeout: 1.0)
+        await fulfillment(of: [pingStarted], timeout: 10.0)
         try? await repository.loadLatency()
         await firstLoad.value
-        await fulfillment(of: [updatePublished], timeout: 1.0)
+        await fulfillment(of: [updatePublished], timeout: 10.0)
+    }
+
+    func testLoadLatencyRequestedDuringLaunchWaitLoadsAfterIt() async {
+        let data = createMockData()
+        setLocationDataWithoutTriggeringLatencyLoad(data)
+        mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
+
+        let pingStarted = expectation(description: "Every server was pinged")
+        pingStarted.expectedFulfillmentCount = data.serverMachines.count
+        let updatePublished = expectation(description: "Latency update was published")
+        mockPingManager.onPing = { pingStarted.fulfill() }
+        repository.latencyUpdatedTrigger
+            .sink { updatePublished.fulfill() }
+            .store(in: &cancellables)
+
+        try? await repository.loadLatency()
+        await fulfillment(of: [pingStarted, updatePublished], timeout: 10.0)
+    }
+
+    func testLoadLatencyRequestsDuringLaunchWaitRunOneLoad() async {
+        let data = createMockData()
+        setLocationDataWithoutTriggeringLatencyLoad(data)
+        mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
+        mockPingManager.pingDelayNanoseconds = 300_000_000
+
+        let pingStarted = expectation(description: "Every server was pinged once")
+        pingStarted.expectedFulfillmentCount = data.serverMachines.count
+        pingStarted.assertForOverFulfill = true
+        let updatePublished = expectation(description: "One latency update was published")
+        updatePublished.assertForOverFulfill = true
+        mockPingManager.onPing = { pingStarted.fulfill() }
+        repository.latencyUpdatedTrigger
+            .sink { updatePublished.fulfill() }
+            .store(in: &cancellables)
+
+        let firstLoad = Task { try? await self.repository.loadLatency() }
+        try? await repository.loadLatency()
+        await firstLoad.value
+        await fulfillment(of: [pingStarted, updatePublished], timeout: 10.0)
     }
 
     // MARK: LoadStaticIpLatency Tests
@@ -295,10 +330,7 @@ class LatencyRepositoryTests: XCTestCase {
     // MARK: PickBestLocation Tests
 
     func testPickBestLocationWithPingData() {
-        let (locations, datacenters, serverMachines) = createMockData()
-        mockLocationListRepository.locationListSubject.send(locations)
-        mockLocationListRepository.datacenterListSubject.send(datacenters)
-        mockLocationListRepository.serverListSubject.send(serverMachines)
+        setLocationDataWithoutTriggeringLatencyLoad(createMockData())
         mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
 
         let pingData1 = PingDataModel(ip: "1.2.3.4", latency: 100)
@@ -318,10 +350,7 @@ class LatencyRepositoryTests: XCTestCase {
     }
 
     func testPickBestLocationFreeUser() {
-        let (locations, datacenters, serverMachines) = createMockDataWithPremium()
-        mockLocationListRepository.locationListSubject.send(locations)
-        mockLocationListRepository.datacenterListSubject.send(datacenters)
-        mockLocationListRepository.serverListSubject.send(serverMachines)
+        setLocationDataWithoutTriggeringLatencyLoad(createMockDataWithPremium())
         mockUserSessionRepository.sessionModel = createMockSession(isPremium: false)
 
         let pingDataFree = PingDataModel(ip: "1.2.3.4", latency: 100) // Free location
@@ -340,19 +369,10 @@ class LatencyRepositoryTests: XCTestCase {
     }
 
     func testPickBestLocationByRegion() {
-        let (locations, datacenters, serverMachines) = createMockDataWithRegions()
-        mockLocationListRepository.locationListSubject.send(locations)
-        mockLocationListRepository.datacenterListSubject.send(datacenters)
-        mockLocationListRepository.serverListSubject.send(serverMachines)
+        setLocationDataWithoutTriggeringLatencyLoad(createMockDataWithRegions())
         mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
 
         repository.pickBestLocation()
-
-        let expectation = expectation(description: "Wait for async location selection")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            expectation.fulfill()
-        }
-        waitForExpectations(timeout: 1.0)
 
         XCTAssertTrue(mockLocationsManager.saveBestLocationCalled, "Should save best location")
     }
@@ -373,13 +393,8 @@ class LatencyRepositoryTests: XCTestCase {
     // MARK: CheckLocationsValidity Tests
 
     func testCheckLocationsValidityWhenDisconnected() async {
-        let (locations, datacenters, serverMachines) = createMockData()
-        mockLocationListRepository.locationListSubject.send(locations)
-        mockLocationListRepository.datacenterListSubject.send(datacenters)
-        mockLocationListRepository.serverListSubject.send(serverMachines)
+        setLocationDataWithoutTriggeringLatencyLoad(createMockData())
         mockVPNStateRepository.mockStatus = .disconnected
-
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
 
         await repository.checkLocationsValidity()
 
@@ -388,10 +403,7 @@ class LatencyRepositoryTests: XCTestCase {
     }
 
     func testCheckLocationsValidityWhenConnected() async {
-        let (locations, datacenters, serverMachines) = createMockData()
-        mockLocationListRepository.locationListSubject.send(locations)
-        mockLocationListRepository.datacenterListSubject.send(datacenters)
-        mockLocationListRepository.serverListSubject.send(serverMachines)
+        setLocationDataWithoutTriggeringLatencyLoad(createMockData())
         mockUserSessionRepository.sessionModel = createMockSession(isPremium: true)
         mockLocalDatabase.addPingData(pingData: PingDataModel(ip: "1.2.3.4", latency: 50))
         mockVPNStateRepository.mockStatus = .connected

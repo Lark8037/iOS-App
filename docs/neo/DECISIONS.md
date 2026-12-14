@@ -167,3 +167,27 @@ The 3-month gate is the explicit soak window. Force-upgrade-to-Pre-Neo (rather t
 - **Separate "pre-removal" PR for keychain-orphaned Realm classes (Session/OldSession/OpenVPN/IKEv2).** Considered (2026-05-01 strategy session). Rejected for now — failure mode is re-login, not data loss, but folding the deletion into D2.4 is cleaner than carrying a separate PR. Revisit if the keychain MR's soak telemetry warrants an earlier sweep.
 
 **Applies to:** M2 (D2.2 / D2.3 / D2.4 sequencing), M10 (Neo launch must include Realm + migrator), and any post-Neo cleanup work that depends on `/CheckUpdate` force-upgrade telemetry.
+
+---
+
+## ND-008 — Passkeys live on the Neo screens only
+
+**Date:** 2026-11-25
+**Status:** Active
+**Context:** Passkey sign-in, sign-up and management (#1330) land on `main` while the legacy iOS 15–16 screens still ship. The platform API works from iOS 16, the Neo screens exist from iOS 17, and tvOS signs in with a login code.
+
+**Decision:**
+
+- Passkey UI is added to the Neo Login, Sign Up and Account screens (`@available(iOS 17.0, *)`). The legacy screens and tvOS are not touched; the TV keeps the login-code flow, which a phone signed in with a passkey, or the website, approves.
+- The system sheets sit behind `PasskeyAuthenticating` (`Services/Protocols/`), implemented by `PasskeyManager` for iOS 16+ and by `UnavailablePasskeyAuthenticator` below that. View models never import AuthenticationServices.
+- A dismissed sheet is a value (`PasskeyOutcome.cancelled`), not an error, so no screen has to tell "cancelled" from "failed" by inspecting an error.
+- Whether an account has a password is read from `GET /Passkeys` (`passwordless`, `hashed_account`), never inferred from the username: an anonymous passkey account and a hashed account have the same username shape.
+
+**Why:** The legacy screens are being replaced, and every passkey path needs captcha, error and session handling that would have to be written twice. Keeping AuthenticationServices behind a protocol is what makes the flows testable: a simulator cannot complete a passkey sheet.
+
+**Alternatives considered:**
+
+- **Passkeys on the legacy screens too.** Rejected: duplicate flows in code that is scheduled for removal. The cost is that a passwordless account cannot delete itself from the legacy Account screen (see `docs/PASSKEYS.md`, "Known gaps").
+- **Throwing a "cancelled" error.** Rejected: each caller would need a catch clause that swallows it, and forgetting one shows an error banner for a deliberate dismissal.
+
+**Applies to:** #1330, and any later screen that asks for the current password.

@@ -1,0 +1,5 @@
+{
+  "env": {
+    "WS_AGENT_MAX_SIMULATORS": "3"
+  }
+}

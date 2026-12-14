@@ -29,8 +29,8 @@ import Foundation
 /// Use this shape when the mock must record mutable state (call log,
 /// captured arguments) that would otherwise require manual locking.
 actor ActorMockCredentialStoring: CredentialStoring {
-    // `CredentialStoring` requires synchronous nonisolated getters here.
-    // Declaring these `let` makes them implicitly nonisolated on the actor.
+    // `let` properties are implicitly nonisolated on the actor, and satisfy
+    // `CredentialStoring`'s async getters without a hop.
     let openVPNCredentials: ServerCredentialsModel?
     let ikev2Credentials: ServerCredentialsModel?
 

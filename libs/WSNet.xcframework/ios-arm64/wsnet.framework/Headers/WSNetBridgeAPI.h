@@ -14,9 +14,13 @@ NS_ASSUME_NONNULL_BEGIN
 -(void)setIgnoreSslErrors:(BOOL)bIgnore;
 -(BOOL)hasSessionToken;
 -(void)setApiAvailableCallback:(void(^)(BOOL))callback;
--(void)setCurrentHost:(NSString*)host;
+-(void)setCurrentNodeId:(int32_t)nodeId;
 -(WSNetCancelableCallback*)rotateIp:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)checkIp:(void(^)(int, NSString*))callback;
 -(WSNetCancelableCallback*)pinIp:(NSString*)ip callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)setRedirects:(NSString*)allTag domains:(NSArray<NSString*>*)domains tags:(NSArray<NSString*>*)tags callback:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)clearRedirects:(void(^)(int, NSString*))callback;
+-(WSNetCancelableCallback*)redirectTags:(void(^)(int, NSString*))callback;
 
 @end
 

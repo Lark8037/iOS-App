@@ -30,12 +30,20 @@ final class ConnectionScreenViewModel {
     private var customDNSValue: String = DefaultValues.customDNSValue.value
     private var egressProtocol: String = DefaultValues.ipStack
     private var ingressProtocol: String = DefaultValues.ipStack
+    private var hydraProfile: HydraProfile?
+    /// A profile is saved that this app can't decode: not used, but listed so the user knows and can remove it.
+    private var hydraProfileUnusable = false
+    @ObservationIgnored private(set) var hydraReconnectTask: Task<Void, Never>?
+    private var locations: [LocationModel] = []
 
     // MARK: - Dependencies
     private let preferencesReading: any PreferencesReading
     private let preferencesWriting: any PreferencesWriting
     private let portMapProviding: any PortMapProviding
     private let dnsSettingsManaging: any DNSSettingsManaging
+    private let hydraProfileStoring: any HydraProfileStoring
+    private let hydraReconnecting: any HydraReconnecting
+    private let serverProviding: any ServerProviding
     private let logger: any LogStoring
 
     // MARK: - Published State
@@ -47,6 +55,8 @@ final class ConnectionScreenViewModel {
     var isNavigating: Bool = false
     var safariURL: URL?
     var showingSafari: Bool = false
+    var hydraImportErrorMessage: String = ""
+    var showingHydraImportError: Bool = false
 
     // MARK: - Entries
     var entries: [ConnectionsEntryType] {
@@ -97,10 +107,25 @@ final class ConnectionScreenViewModel {
 
         result.append(contentsOf: [
             .alwaysOn(isSelected: killSwitchSelected),
-            .allowLan(isSelected: allowLanSelected)
+            .allowLan(isSelected: allowLanSelected),
+            hydraProfileEntry
         ])
 
         return result
+    }
+
+    private var hydraProfileEntry: ConnectionsEntryType {
+        guard let hydraProfile else {
+            guard hydraProfileUnusable else {
+                return .hydraProfile(name: nil, locations: nil)
+            }
+            return .hydraProfile(name: TextsAsset.Connection.hydraProfile,
+                                 locations: HydraLocationSummary(names: [], more: nil,
+                                                                 hint: TextsAsset.Connection.hydraProfileNotInUse))
+        }
+        let name = hydraProfile.displayName.isEmpty ? TextsAsset.Connection.hydraProfile : hydraProfile.displayName
+        let summary = HydraLocationSummary(profile: hydraProfile, datacenters: locations.flatMap(\.datacenters))
+        return .hydraProfile(name: name, locations: summary)
     }
 
     // MARK: - Initialization
@@ -109,12 +134,18 @@ final class ConnectionScreenViewModel {
         preferencesWriting: any PreferencesWriting,
         portMapProviding: any PortMapProviding,
         dnsSettingsManaging: any DNSSettingsManaging,
+        hydraProfileStoring: any HydraProfileStoring,
+        hydraReconnecting: any HydraReconnecting,
+        serverProviding: any ServerProviding,
         logger: any LogStoring
     ) {
         self.preferencesReading = preferencesReading
         self.preferencesWriting = preferencesWriting
         self.portMapProviding = portMapProviding
         self.dnsSettingsManaging = dnsSettingsManaging
+        self.hydraProfileStoring = hydraProfileStoring
+        self.hydraReconnecting = hydraReconnecting
+        self.serverProviding = serverProviding
         self.logger = logger
 
         // Initialize current state from preferences
@@ -127,6 +158,9 @@ final class ConnectionScreenViewModel {
         customDNSValue = preferencesReading.customDNSValue
         egressProtocol = preferencesReading.egressProtocol ?? DefaultValues.ipStack
         ingressProtocol = preferencesReading.ingressProtocol ?? DefaultValues.ipStack
+        hydraProfile = hydraProfileStoring.loadProfile()
+        hydraProfileUnusable = hydraProfile == nil && hydraProfileStoring.hasUnusableProfile()
+        locations = serverProviding.locations
     }
 
     // MARK: - Lifecycle
@@ -143,8 +177,16 @@ final class ConnectionScreenViewModel {
         async let dns: () = observeConnectedDNS()
         async let egress: () = observeEgressProtocol()
         async let ingress: () = observeIngressProtocol()
+        async let serverList: () = observeLocations()
 
-        _ = await (selectedProtocol, port, killSwitch, allowLAN, connMode, dns, egress, ingress)
+        _ = await (selectedProtocol, port, killSwitch, allowLAN, connMode, dns, egress, ingress, serverList)
+    }
+
+    /// Keeps the hydra fronts' names in step with the server list.
+    private func observeLocations() async {
+        for await value in serverProviding.locationUpdates {
+            locations = value
+        }
     }
 
     private func observeSelectedProtocol() async {
@@ -260,6 +302,17 @@ final class ConnectionScreenViewModel {
                     preferencesWriting.saveIngressProtocolPreference(value: currentOption)
                 }
             }
+
+        case .hydraProfile:
+            if case let .file(selectedURL, _) = action, let selectedURL {
+                importHydraProfile(from: selectedURL)
+            }
+            if case let .button(parentId) = action, parentId == ConnectionSecondaryEntryIDs.hydraProfileRemove.id {
+                removeHydraProfile()
+            }
+            if case .infoLink = action {
+                openLink(.hydra)
+            }
         }
     }
 
@@ -305,6 +358,44 @@ final class ConnectionScreenViewModel {
             },
             completion: { _ in }
         )
+    }
+
+    private func importHydraProfile(from url: URL) {
+        // Files from the document picker are security-scoped; other URLs read without it.
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if isScoped {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        do {
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > HydraProfileFile.maxFileSize {
+                throw HydraProfileError.tooLarge
+            }
+            let data = try Data(contentsOf: url)
+            let previous = hydraProfile
+            hydraProfile = try hydraProfileStoring.importProfile(data: data)
+            hydraProfileUnusable = false
+            reconnectIfRouteChanged(from: previous, to: hydraProfile)
+        } catch {
+            logger.logE("ConnectionScreenViewModel", "Hydra profile import failed: \(error.localizedDescription)")
+            hydraImportErrorMessage = error.localizedDescription
+            showingHydraImportError = true
+        }
+    }
+
+    private func removeHydraProfile() {
+        let previous = hydraProfile
+        hydraProfileStoring.removeProfile()
+        hydraProfile = nil
+        hydraProfileUnusable = false
+        reconnectIfRouteChanged(from: previous, to: nil)
+    }
+
+    private func reconnectIfRouteChanged(from old: HydraProfile?, to new: HydraProfile?) {
+        hydraReconnectTask = Task { [hydraReconnecting] in
+            await hydraReconnecting.profileChanged(from: old, to: new)
+        }
     }
 
     private func openLink(_ linkType: FeatureExplainer) {

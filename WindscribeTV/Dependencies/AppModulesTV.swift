@@ -129,7 +129,8 @@ class TVViewModels: Assembly {
                                 privacyStateManager: r.resolve(PrivacyStateManaging.self)!,
                                 sessionManager: r.resolve(SessionManager.self)!,
                                 userSessionRepository: r.resolve(UserSessionRepository.self)!,
-                                locationListRepository: r.resolve(LocationListRepository.self)!)
+                                locationListRepository: r.resolve(LocationListRepository.self)!,
+                                hydraProtocolChecking: r.resolve(ConfigurationsManager.self)!)
         }.inObjectScope(.transient)
         container.register(MainViewModel.self) { r in
             MainViewModelImpl(vpnManager: r.resolve(VPNManager.self)!,
@@ -271,7 +272,6 @@ class TVViewModels: Assembly {
 
 class TVViewControllers: Assembly {
     func assemble(container: Swinject.Container) {
-        container.injectCore(process: .app)
         // swiftlint:disable force_cast
         container.register(MainViewController.self) { _ in
             UIStoryboard(name: "Main", bundle: nil).instantiateViewController(withIdentifier: "MainViewController") as! MainViewController

@@ -183,7 +183,7 @@ class LoginViewModelImpl: LoginViewModel {
         wifiManager.saveCurrentWifiNetworks()
         Task {
             // Create unmanaged Session from model (safe to use on any thread)
-            await sessionManager.updateFrom(session: session)
+            await sessionManager.completeAuthentication(session: session, mode: .credentials)
             logger.logI("LoginViewModel", "Login successful. Preparing user data for \(session.username)")
             prepareUserData()
         }

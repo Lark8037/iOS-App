@@ -17,6 +17,7 @@ protocol LifecycleManagerType {
 
     func onAppStart()
     func appEnteredForeground()
+    func appEnteredBackground()
 }
 
 enum SessionRecoverySource {
@@ -47,6 +48,7 @@ class LifecycleManager: LifecycleManagerType {
     private let windowProvider: WindowProvider
     private let checkUpdateRepository: CheckUpdateRepository
     private let userSessionRepository: UserSessionRepository
+    private let vpnStateLoadTimeout: TimeInterval = 5
 
     let showNetworkSecurityTrigger = PassthroughSubject<Void, Never>()
     let showNotificationsTrigger = PassthroughSubject<Void, Never>()
@@ -143,6 +145,12 @@ class LifecycleManager: LifecycleManagerType {
             logger.logI("LifecycleManager", "VPN configuration is active, skipping kill switch cleanup.")
             return
         }
+        // On a cold launch the VPN profiles load after the app becomes active. Only the connectivity
+        // test runs once they do; the kill switch cleanup stays with a warm foreground.
+        guard vpnStateRepository.vpnInfo.value != nil else {
+            testConnectivityOnceVPNStateLoads()
+            return
+        }
         let info = vpnStateRepository.vpnInfo.value
         if connectivity.internetConnectionAvailable() {
             if info?.killSwitch == true && vpnStateRepository.isDisconnected() && !wifiManager.isConnectedWifiTrusted() {
@@ -232,29 +240,69 @@ class LifecycleManager: LifecycleManagerType {
         }
     }
 
+    /// App background.
+    func appEnteredBackground() {
+        guard let testTask else { return }
+        logger.logI("LifecycleManager", "App moved to background, cancelling the connectivity test.")
+        testTask.cancel()
+        self.testTask = nil
+    }
+
+    private func testConnectivityOnceVPNStateLoads() {
+        guard testTask == nil else { return }
+        logger.logI("LifecycleManager", "VPN state not loaded yet, waiting to test connectivity.")
+        testTask = Task { @MainActor in
+            let loaded = await waitForVPNState()
+            if Task.isCancelled { return }
+            testTask = nil
+            guard loaded,
+                  vpnStateRepository.configurationState == .initial,
+                  vpnStateRepository.isConnected(),
+                  connectivity.internetConnectionAvailable() else { return }
+            logger.logI("LifecycleManager", "VPN conencted. testing conenctivity.")
+            testTask = testConnectivity()
+        }
+    }
+
+    private func waitForVPNState() async -> Bool {
+        let deadline = Date().addingTimeInterval(vpnStateLoadTimeout)
+        while vpnStateRepository.vpnInfo.value == nil {
+            if Date() >= deadline { return false }
+            do {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            } catch {
+                return false
+            }
+        }
+        return true
+    }
+
     private func testConnectivity() -> Task<Void, Error> {
         return Task { @MainActor in
             do {
-                // Retry up to 3 times
-                var lastError: Error?
-                for attempt in 1...3 {
-                    do {
-                        try await ipRepository.getIp(usePingTest: true)
-                        testTask = nil
-                        self.logger.logI("LifecycleManager", "Internet connectivity validated for \(connectivity.getNetwork())!")
-                        return
-                    } catch {
-                        lastError = error
-                        if attempt < 3 {
-                            self.logger.logI("LifecycleManager", "IP fetch attempt \(attempt) failed, retrying...")
-                            try await Task.sleep(nanoseconds: 1_000_000_000) // 1 second delay between retries
-                        }
-                    }
-                }
-                throw lastError ?? Errors.notDefined
-            } catch {
+                try await ipRepository.getIp(useTunnelTest: true)
+                try Task.checkCancellation()
                 testTask = nil
+                self.logger.logI("LifecycleManager", "Internet connectivity validated for \(connectivity.getNetwork())!")
+                // The exit IP can change while connected, and the tunnel test above doesn't publish it: refresh what Home shows.
+                try? await ipRepository.getIp()
+                await configManager.restorePinIfLost()
+            } catch is CancellationError {
+                return
+            } catch {
+                if Task.isCancelled { return }
+                testTask = nil
+                if !vpnStateRepository.isConnected() || vpnStateRepository.configurationState != .initial {
+                    self.logger.logI("LifecycleManager", "Connectivity test failed after the connection changed, not reconnecting. \(error)")
+                    return
+                }
                 self.logger.logE("LifecycleManager", "Connected to VPN but no internet. \(error)")
+                // Skip the node that just failed, so the reconnect picks another one in the same location.
+                // A hydra-fronted location fails at its entry, not the node, and must never fall back to another location.
+                let locationID = locationsManager.getLastConnectionTarget()
+                if configManager.hydraFronting(locationID: locationID) == nil {
+                    configManager.updateFailedNode(locationID: locationID)
+                }
                 try await self.validateLocation()
             }
         }
@@ -273,6 +321,8 @@ class LifecycleManager: LifecycleManagerType {
             }
         } catch {
             logger.logE("LifecycleManager", "Error: \(error)")
+            // Don't keep the failed node excluded from the user's next connect.
+            configManager.clearFailedServers()
             try await disconenctFromVPN()
         }
     }
@@ -308,7 +358,8 @@ class LifecycleManager: LifecycleManagerType {
                 locationID: updatedLocationId,
                 proto: proto.protocolName,
                 port: proto.portName,
-                vpnSettings: settings
+                vpnSettings: settings,
+                stopActiveTunnelFirst: true
             ).sink(
                 receiveCompletion: { result in
                     switch result {

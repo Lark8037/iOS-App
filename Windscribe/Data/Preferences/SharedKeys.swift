@@ -34,6 +34,7 @@ enum SharedKeys {
     static let serverSettings = "ServerSettings"
     static let lasUsedNodeIP = "LastUsedNodeIP"
     static let ignorePinIP = "IgnorePinIP"
+    static let lastUsedNodeId = "LastUsedNodeId"
 
     // UserPreferenceManager
     static let orderLocationsBy = "OrderLocationsBy"
@@ -148,6 +149,11 @@ enum SharedKeys {
 
     // Proxy
     static let tlsServerName: String = "tlsServerName"
+
+    // Hydra profile
+    static let hydraProfile = "hydraProfile"
+    static let hydraRequestedPort = "hydraRequestedPort"
+    static let serverDatacenterId = "serverDatacenterId"
 
 
     /// Cached plist dictionary to avoid repeated file I/O

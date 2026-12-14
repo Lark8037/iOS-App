@@ -8,6 +8,7 @@
 
 import Combine
 import Foundation
+import Network
 import NetworkExtension
 import Swinject
 
@@ -28,25 +29,48 @@ extension ConfigurationsManager {
     ///   - proto: Protocol identifier to use for the connection (for example, `VPNProtocolType.wireGuard.identifier`).
     ///   - port: A `String` representing the port number  such as "443"
     ///   - vpnSettings: A `VPNUserSettings` object containing user-specific VPN configuration options such as allowLan
+    ///   - stopActiveTunnelFirst: Stop the current tunnel before building the configuration. Pass `true` when that tunnel
+    ///     just failed a connectivity test, so the configuration API calls don't go through it and time out.
     ///
     /// - Returns: An `AnyPublisher<State, Error>` publisher that emits values of type `State` over time, providing updates
     ///   on the current state of the connection (e.g., connecting, validating, connected). In the event of an error, the
     ///   publisher terminates with an `VPNConnectionErrors`.
-    func connectAsync(locationID: String, proto: String, port: String, vpnSettings: VPNUserSettings, connectionType: ConnectionType = .user) -> AnyPublisher<VPNConnectionState, Error> {
+    func connectAsync(locationID: String, proto requestedProto: String, port requestedPort: String, vpnSettings: VPNUserSettings, connectionType: ConnectionType = .user, stopActiveTunnelFirst: Bool = false) -> AnyPublisher<VPNConnectionState, Error> {
+        // Every app-driven attempt passes here, so a hydra-fronted location never gets another protocol.
+        let proto: String
+        let port: String
+        switch hydraConnectDecision(locationID: locationID, proto: requestedProto, port: requestedPort) {
+        case .unfronted:
+            proto = requestedProto
+            port = requestedPort
+        case let .wireGuard(wireGuardPort):
+            proto = VPNProtocolType.wireGuard.identifier
+            port = wireGuardPort
+        case let .refuse(error):
+            return Fail(error: error).eraseToAnyPublisher()
+        }
         let progressPublisher = PassthroughSubject<VPNConnectionState, Error>()
         let attemptId = vpnSettings.connectionAttemptId
         var nextManager: NEVPNManager?
         var isCancelled = false
-        logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.start protocol=\(proto) connection_type=\(connectionType)")
+        let logProtocol = connectionLogProtocol(locationID: locationID, requested: proto)
+        logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.start protocol=\(logProtocol) connection_type=\(connectionType)")
+        let validationTask = ConnectionValidationTask()
         let task = Task { [weak self] in
             guard let self = self else { return }
             do {
                 try? await nextManager?.loadFromPreferences()
 
+                if stopActiveTunnelFirst && hasActiveTunnel() {
+                    self.logger.logI("VPNConfiguration", "Stopping the current tunnel before building configuration, it failed its connectivity test.")
+                    try? await disconnectAllManagers()
+                    guard !Task.isCancelled else { return }
+                }
+
                 progressPublisher.send(.update("Building configuration..."))
                 let config = try await tryBuildingConfig(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
 
-                self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=config.built result=success protocol=\(proto)")
+                self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=config.built result=success protocol=\(logProtocol)")
                 self.logger.logI("VPNConfiguration", "Configuration built successfully \(config.description)")
                 progressPublisher.send(.update("Configuration built successfully \(config.description)"))
 
@@ -85,13 +109,12 @@ extension ConfigurationsManager {
                 try await self.saveToPreferences(manager: nextManager)
                 cacheTunnelManager(manager: nextManager)
                 self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=tunnel.start protocol=\(wrapperProtocol)")
+                logStartingManager(nextManager, attemptId: attemptId)
                 self.logger.logI("VPNConfiguration", "Starting VPN connection.")
                 progressPublisher.send(.update("Starting VPN connection."))
-                // Clear bridge API host before the tunnel starts so wsnet's
-                // autonomous reconnect doesn't use a stale cached token for
-                // the previous host. initBridgeApiIfNeeded sets the real host
-                // after the tunnel is up and triggers a fresh token fetch. (#969)
-                self.bridgeAPI.setCurrentHost("")
+                // Drop the previous node's identity until the new tunnel is up.
+                self.bridgeAPI.setConnectedState(false)
+                self.bridgeAPI.setCurrentNodeId(0)
                 if wrapperProtocol == VPNProtocolType.wireGuard.identifier,
                    let providerSession = nextManager.connection as? NETunnelProviderSession {
                     // Launch options are the handoff point for correlating host and Network Extension logs.
@@ -101,6 +124,7 @@ extension ConfigurationsManager {
                 }
 
                 self.delegate?.setActiveManager(with: VPNManagerType(from: wrapperProtocol))
+                preferences.saveLastNodeId(config.nodeId)
 
                 // Connection status and timeout logic
                 progressPublisher.send(.update("Awaiting connection update."))
@@ -133,24 +157,27 @@ extension ConfigurationsManager {
                             return
                         }
                         Task {
-                            do {
-                                try await self.pinIPAndTestConnectivity(proto: proto) {
-                                    return isCancelled
-                                }
-                                if isCancelled {
-                                    progressPublisher.send(.update("Task cancelled"))
-                                }
-                                progressPublisher.send(.update("Connectivity test successful"))
-                                progressPublisher.send(.validated)
-                                self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.end result=success")
-                                progressPublisher.send(completion: .finished)
+                            await validationTask.run {
+                                do {
+                                    try await self.pinIPAndTestConnectivity(nodeId: config.nodeId) {
+                                        return isCancelled
+                                    }
+                                    try Task.checkCancellation()
+                                    guard !isCancelled else { throw CancellationError() }
+                                    progressPublisher.send(.update("Connectivity test successful"))
+                                    progressPublisher.send(.validated)
+                                    self.logger.logI("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.end result=success")
+                                    progressPublisher.send(completion: .finished)
 
-                                self.preferences.increaseConnectionCount()
-                            } catch {
-                                self.logger.logE("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.end result=failure error_type=\(String(describing: type(of: error)))")
-                                try await self.disableProfile(nextManager)
-                                await self.reloadManagers()
-                                progressPublisher.send(completion: .failure(error))
+                                    self.preferences.increaseConnectionCount()
+                                } catch is CancellationError {
+                                    return
+                                } catch {
+                                    self.logger.logE("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.end result=failure error_type=\(String(describing: type(of: error)))")
+                                    try? await self.disableProfile(nextManager)
+                                    await self.reloadManagers()
+                                    progressPublisher.send(completion: .failure(error))
+                                }
                             }
                         }
                     } else if elapsedTime >= maxTimeout {
@@ -195,6 +222,8 @@ extension ConfigurationsManager {
                         progressPublisher.send(.update("Attempting to connect... elapsed time: \(parsedTime) seconds"))
                     }
                 }
+            } catch where Task.isCancelled {
+                return
             } catch let error {
                 self.logger.logE("VPNLifecycle", "attempt_id=\(attemptId) stage=attempt.end result=failure error_type=\(String(describing: type(of: error)))")
                 self.logger.logE("VPNConfiguration", "Failed connection with error: \(error).")
@@ -208,10 +237,26 @@ extension ConfigurationsManager {
                 task.cancel()
                 isCancelled = true
                 Task {
+                    await validationTask.cancel()
                     try await self.disableProfile(self.getNextManager(proto: proto))
                 }
             })
             .eraseToAnyPublisher()
+    }
+
+    /// The protocol a lifecycle log line names: a custom config's own protocol, otherwise the requested one.
+    static func logProtocol(requested proto: String, targetType: ConnectionTargetType?, customConfigProtocol: String?) -> String {
+        guard targetType == .custom, let customConfigProtocol, !customConfigProtocol.isEmpty else { return proto }
+        return customConfigProtocol
+    }
+
+    // A custom config connects with the protocol in its file, whatever is selected for other locations.
+    private func connectionLogProtocol(locationID: String, requested proto: String) -> String {
+        let targetType = locationsManager.getConnectionTargetType(id: locationID)
+        let customConfig = targetType == .custom
+            ? customConfigRepository.getCustomConfig(fileId: locationsManager.getCustomId(location: locationID))
+            : nil
+        return Self.logProtocol(requested: proto, targetType: targetType, customConfigProtocol: customConfig?.protocolType)
     }
 
     private func checkForCustomConfig(config: VPNConfiguration, proto: String, port: String) -> ProtocolPort {
@@ -227,9 +272,40 @@ extension ConfigurationsManager {
                                    proto: String,
                                    port: String,
                                    vpnSettings: VPNUserSettings) async throws -> VPNConfiguration {
+        let buildStartedAt = Date()
         do {
-            let config: VPNConfiguration? = try await withCheckedThrowingContinuation { continuation in
-                let state = ConfigBuildTimeoutState(continuation: continuation)
+            do {
+                return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
+            } catch where isAPIUnreachable(error) && hasActiveTunnel() {
+                // The API calls go through the current tunnel. If it passes no traffic, they can't succeed until it stops.
+                if Task.isCancelled { throw error }
+                logger.logI("VPNConfiguration", "Building configuration failed while a tunnel is up, disconnecting it and retrying. \(error)")
+                try? await disconnectAllManagers()
+                return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
+            } catch where isAPIUnreachable(error) && stoppedTunnel(shortlyBefore: buildStartedAt) {
+                // Calls sent while traffic moves off the stopped tunnel can time out. WSNet holds the retry until it finds an API host.
+                if Task.isCancelled { throw error }
+                logger.logI("VPNConfiguration", "Building configuration failed right after a tunnel stopped, retrying once. \(error)")
+                return try await buildConfigWithTimeout(locationID: locationID, proto: proto, port: port, vpnSettings: vpnSettings)
+            }
+        } catch {
+            throw classifyConfigurationError(
+                error,
+                protocolName: proto,
+                attemptId: vpnSettings.connectionAttemptId
+            )
+        }
+    }
+
+    private func buildConfigWithTimeout(locationID: String,
+                                        proto: String,
+                                        port: String,
+                                        vpnSettings: VPNUserSettings) async throws -> VPNConfiguration {
+        let state = ConfigBuildTimeoutState()
+        // The build runs in its own task, so cancelling the connect has to stop it here.
+        let config: VPNConfiguration? = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                state.setContinuation(continuation)
                 let buildTask = Task { [weak self] in
                     guard let self = self else { return }
                     do {
@@ -248,15 +324,31 @@ extension ConfigurationsManager {
                     state.resume(.failure(VPNConfigurationErrors.connectionTimeout))
                 }
             }
-            guard let config else { throw VPNConfigurationErrors.connectionTimeout }
-            return config
-        } catch {
-            throw classifyConfigurationError(
-                error,
-                protocolName: proto,
-                attemptId: vpnSettings.connectionAttemptId
-            )
+        } onCancel: {
+            state.resume(.failure(CancellationError()))
         }
+        guard let config else { throw VPNConfigurationErrors.connectionTimeout }
+        return config
+    }
+
+    private func isAPIUnreachable(_ error: Error) -> Bool {
+        if let apiError = error as? Errors {
+            return apiError == .failOverFailed || apiError == .unknownError
+        }
+        return (error as? VPNConfigurationErrors) == .connectionTimeout
+    }
+
+    private func hasActiveTunnel() -> Bool {
+        managers.contains { isRunning($0) }
+    }
+
+    private func isRunning(_ manager: NEVPNManager) -> Bool {
+        manager.connection.status == .connected || manager.connection.status == .connecting
+    }
+
+    private func stoppedTunnel(shortlyBefore date: Date) -> Bool {
+        guard let tunnelStoppedAt else { return false }
+        return date.timeIntervalSince(tunnelStoppedAt) <= tunnelStopRetryWindow
     }
 
     func getGeneralConnectError() async -> VPNConfigurationErrors? {
@@ -378,44 +470,74 @@ extension ConfigurationsManager {
         )
     }
 
-    /// Set up bridge API state, test connectivity, then pin IP.
-    /// Connectivity test runs first — its retry loop ensures the tunnel is
-    /// usable before we attempt pinIp, which avoids racing against wsnet's
-    /// cold start after a custom config disconnect (#969).
-    private func pinIPAndTestConnectivity(proto: String, checkIsTaskCancelled: () -> Bool) async throws {
-        // Set up bridge API state for non-custom-config connections
-        initBridgeApiIfNeeded(proto: proto)
-        // Test connectivity — confirms tunnel is usable
-        let connectivitySuccess = await testConnectivity(checkIsTaskCancelled: checkIsTaskCancelled)
-        if !connectivitySuccess {
+    /// Validate the tunnel before pinning, then refresh the displayed IP.
+    private func pinIPAndTestConnectivity(nodeId: Int32, checkIsTaskCancelled: () -> Bool) async throws {
+        try Task.checkCancellation()
+        guard !checkIsTaskCancelled() else { throw CancellationError() }
+        initBridgeApiIfNeeded(nodeId: nodeId)
+        WSNet.instance().setIsConnectedToVpnState(true)
+        // Let the protocol's routes settle; WSNet owns the test's retries and timeout budget.
+        try await Task.sleep(nanoseconds: 500_000_000)
+        do {
+            try await ipRepository.getIp(useTunnelTest: true)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
             throw VPNConfigurationErrors.connectivityTestFailed
         }
-        // Pin IP after tunnel is confirmed working
+        try Task.checkCancellation()
+        guard !checkIsTaskCancelled() else { throw CancellationError() }
         let ipPinningError = await pinIpIfNeeded()
         if ipPinningError != nil {
             showFailedPinIpTrigger.send()
         }
         Task {
-            // it needs to refresh ip after pinning, or it might not show new ip
             try? await ipRepository.getIp()
         }
     }
 
-    /// Initialise bridge API state for server connections so wsnet can
-    /// route through the VPN tunnel.  Skipped for custom configs.
-    private func initBridgeApiIfNeeded(proto: String) {
-        if !preferences.getIgnorePinIP() && !preferences.isCustomConfigSelected() {
-            let currentHost = preferences.getLastNodeIP() ?? ""
-            if proto == "WireGuard" {
-                logger.logI("ConfigurationsManager","Bridge API - WSNEt - set host for wireguard: \(currentHost)")
-                bridgeAPI.setCurrentHost(currentHost)
-            }
+    private func initBridgeApiIfNeeded(nodeId: Int32) {
+        guard !preferences.isCustomConfigSelected() else {
+            bridgeAPI.setCurrentNodeId(0)
+            bridgeAPI.setConnectedState(false)
+            preferences.saveIgnorePinIP(status: false)
+            return
+        }
+        bridgeAPI.setCurrentNodeId(nodeId)
+        if !preferences.getIgnorePinIP() {
             bridgeAPI.setConnectedState(true)
-            self.logger.logI("ConfigurationsManager", "wsnet setIsConnectedToVpnState to true")
-            WSNet.instance().setIsConnectedToVpnState(true)
         } else {
             preferences.saveIgnorePinIP(status: false)
         }
+    }
+
+    /// A node drops a pin when it removes a connection that went quiet (a sleeping phone sends no keepalives), and the
+    /// tunnel comes back on a random IP without telling the app. Pins the selected IP again when the shown exit IP no
+    /// longer matches it, then refreshes the shown IP.
+    func restorePinIfLost() async {
+        guard let pinnedIp = Self.lostPin(exitIp: ipRepository.currentIp.value,
+                                          pinnedIp: preferences.getLastSelectedPinnedIp(),
+                                          isCustomConfig: preferences.isCustomConfigSelected(),
+                                          isBridgeReady: bridgeApiRepository.isReady) else {
+            return
+        }
+        logger.logI("ConfigurationsManager", "Exit IP no longer matches the pinned IP \(pinnedIp.redactedIP), pinning again")
+        if await pinIpIfNeeded() != nil {
+            showFailedPinIpTrigger.send()
+            return
+        }
+        try? await ipRepository.getIp()
+    }
+
+    /// The pinned IP to restore, or nil when the pin holds or can't be checked. Only IPv4 exits are compared: pins
+    /// are IPv4, and an IPv6 exit would never match.
+    static func lostPin(exitIp: String?, pinnedIp: String?, isCustomConfig: Bool, isBridgeReady: Bool) -> String? {
+        guard !isCustomConfig, isBridgeReady,
+              let pinnedIp, let exitIp, IPv4Address(exitIp) != nil,
+              exitIp != pinnedIp else {
+            return nil
+        }
+        return pinnedIp
     }
 
     /// Pin IP if there is one selected. Returns error on failure, nil otherwise.
@@ -433,29 +555,6 @@ extension ConfigurationsManager {
             logger.logE("ConfigurationsManager","Failed to pin IP: \(error)")
             return error
         }
-    }
-
-    /// Test connectivity with retries. Returns true if successful, false otherwise.
-    private func testConnectivity(checkIsTaskCancelled: () -> Bool) async -> Bool {
-        WSNet.instance().setIsConnectedToVpnState(true)
-        for attempt in 1 ... maxConnectivityTestAttempts {
-            do {
-                try await ipRepository.getIp(usePingTest: true)
-                logger.logI("ConfigurationsManager", "Connectivity test successful")
-                return true
-            } catch {
-                if checkIsTaskCancelled() {
-                    logger.logE("VPNConfiguration", "Connectivity test cancelled")
-                    return false
-                }
-                if attempt == maxConnectivityTestAttempts {
-                    self.logger.logE("VPNConfiguration", "Connectivity error: \(error)")
-                    return false
-                }
-                try? await Task.sleep(nanoseconds: delayBetweenConnectivityAttempts)
-            }
-        }
-        return false
     }
 
     /// Initiates an asynchronous VPN disconnection process for any active VPN managers.
@@ -480,18 +579,7 @@ extension ConfigurationsManager {
         Task {
             progressPublisher.send(.update("Retrieving active VPN manager..."))
             do {
-                let managers = (try? await getAllManagers()) ?? []
-                for activeManager in managers {
-                    progressPublisher.send(.update("Active VPN manager found, starting disconnection process..."))
-#if os(iOS)
-                    activeManager.protocolConfiguration?.includeAllNetworks = false
-#endif
-                    activeManager.isOnDemandEnabled = false
-                    try await saveToPreferences(manager: activeManager)
-                    activeManager.connection.stopVPNTunnel()
-                    try? await waitForDisconnection(manager: activeManager)
-                    progressPublisher.send(.update("VPN disconnection initiated."))
-                }
+                try await disconnectAllManagers(progressPublisher: progressPublisher)
                 progressPublisher.send(.update("VPN disconnection finished."))
                 progressPublisher.send(completion: .finished)
             } catch {
@@ -500,6 +588,26 @@ extension ConfigurationsManager {
             }
         }
         return progressPublisher.eraseToAnyPublisher()
+    }
+
+    /// Turn off include all networks and on demand on every manager, then stop its tunnel.
+    private func disconnectAllManagers(progressPublisher: PassthroughSubject<VPNConnectionState, Error>? = nil) async throws {
+        let managers = (try? await getAllManagers()) ?? []
+        for activeManager in managers {
+            progressPublisher?.send(.update("Active VPN manager found, starting disconnection process..."))
+            let wasRunning = isRunning(activeManager)
+#if os(iOS)
+            activeManager.protocolConfiguration?.includeAllNetworks = false
+#endif
+            activeManager.isOnDemandEnabled = false
+            try await saveToPreferences(manager: activeManager)
+            activeManager.connection.stopVPNTunnel()
+            try? await waitForDisconnection(manager: activeManager)
+            if wasRunning {
+                tunnelStoppedAt = Date()
+            }
+            progressPublisher?.send(.update("VPN disconnection initiated."))
+        }
     }
 
     /// Disconnect all connected managers except one being used for next protocol.
@@ -586,20 +694,45 @@ struct DisconnectErrorFetchTracker {
     }
 }
 
-private final class ConfigBuildTimeoutState: @unchecked Sendable {
-    private let continuation: CheckedContinuation<VPNConfiguration?, Error>
-    private let lock = NSLock()
-    private var didResume = false
+private actor ConnectionValidationTask {
+    private var task: Task<Void, Never>?
+    private var isCancelled = false
 
+    func run(_ operation: @escaping () async -> Void) {
+        guard !isCancelled else { return }
+        task = Task { await operation() }
+    }
+
+    func cancel() {
+        isCancelled = true
+        task?.cancel()
+        task = nil
+    }
+}
+
+// The first result wins (the build, the timeout or a cancelled connect) and stops the build task.
+// A cancellation can arrive before the continuation exists; it is then resumed as soon as it is set.
+private final class ConfigBuildTimeoutState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var result: Result<VPNConfiguration?, Error>?
+
+    private var continuation: CheckedContinuation<VPNConfiguration?, Error>?
     private var task: Task<Void, Never>?
 
-    init(continuation: CheckedContinuation<VPNConfiguration?, Error>) {
-        self.continuation = continuation
+    func setContinuation(_ continuation: CheckedContinuation<VPNConfiguration?, Error>) {
+        lock.lock()
+        guard let result else {
+            self.continuation = continuation
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        continuation.resume(with: result)
     }
 
     func setTask(_ task: Task<Void, Never>) {
         lock.lock()
-        guard !didResume else {
+        guard result == nil else {
             lock.unlock()
             task.cancel()
             return
@@ -610,22 +743,18 @@ private final class ConfigBuildTimeoutState: @unchecked Sendable {
 
     func resume(_ result: Result<VPNConfiguration?, Error>) {
         lock.lock()
-        guard !didResume else {
+        guard self.result == nil else {
             lock.unlock()
             return
         }
-        didResume = true
+        self.result = result
+        let continuation = continuation
         let task = task
+        self.continuation = nil
         self.task = nil
         lock.unlock()
 
         task?.cancel()
-
-        switch result {
-        case .success(let config):
-            continuation.resume(returning: config)
-        case .failure(let error):
-            continuation.resume(throwing: error)
-        }
+        continuation?.resume(with: result)
     }
 }

@@ -24,6 +24,7 @@ final class MockCustomConfigRepository: CustomConfigRepository {
     var customSaveWgConfigError: Error?
     var customSaveOpenVPNConfigError: Error?
     var customSaveOpenVPNCustomConfigError: Error?
+    var requiresCredentialsToReturn = false
 
     // Call tracking
     var saveWgConfigCallCount = 0
@@ -135,6 +136,10 @@ final class MockCustomConfigRepository: CustomConfigRepository {
         lastSavedCustomConfig = customConfig
         configStorage[customConfig.id] = customConfig
         updateCustomConfigs()
+    }
+
+    func requiresCredentials(_ customConfig: CustomConfigModel) -> Bool {
+        requiresCredentialsToReturn
     }
 
     // MARK: - Helper Methods

@@ -55,6 +55,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
 
     private let consoleLogger = Logger(subsystem: "Windscribe-tunnel", category: "com.windscribe.vpn")
 
+    private lazy var standardOutputCapture = StandardOutputCapture(logger: logger)
+
     // MARK: Properties
 
     private let startHandlerLock = NSLock()
@@ -78,6 +80,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
             completionHandler(PacketTunnelStartupError.alreadyStarting)
             return
         }
+        standardOutputCapture.start()
 
         // Check if tunnel was force disconnected (e.g., due to session invalidation)
         // This mirrors WireGuard's credential check but uses a flag since OpenVPN
@@ -168,7 +171,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
     private func stopProxyIfNeeded() {
         guard proxyStartRequested else { return }
         logger.logI("PacketTunnelProvider", "Stopping local proxy.", flushImmediately: true)
-        Stop()
+        // Stop() blocks until the proxy takes the signal, which never happens if the proxy has already stopped.
+        DispatchQueue.global(qos: .utility).async { Stop() }
         proxyStartRequested = false
     }
 
@@ -181,20 +185,21 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
             guard let proxyInfo = ProxyInfo(text: String(line)) else {
                 return false
             }
-            guard let path = proxyLogFilePath() else {
-                return false
-            }
+            logger.logI("PacketTunnelProvider", "Starting local proxy: type=\(proxyInfo.proxyType)", flushImmediately: true)
             proxyStartRequested = true
+            // Earlier versions gave the proxy a log file here; Clear Debug Log doesn't know about it.
+            if let directory = logger.logDirectory {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent("proxy.log"))
+            }
             DispatchQueue.global(qos: .background).async {
-                let logFilePathCString = (path as NSString).utf8String
                 let listenAddressCString = (Proxy.localEndpoint as NSString).utf8String
                 let remoteAddressCString = (proxyInfo.remoteEndpoint as NSString).utf8String
                 let tlsServerName = ((self.preferences.getTlsServerName() ?? "") as NSString).utf8String
-                let goLogFilePath = _GoString_(p: logFilePathCString, n: Int(strlen(logFilePathCString!)))
                 let goListenAddress = _GoString_(p: listenAddressCString, n: Int(strlen(listenAddressCString!)))
                 let goRemoteAddress = _GoString_(p: remoteAddressCString, n: Int(strlen(remoteAddressCString!)))
                 let goTlsServerName = _GoString_(p: tlsServerName, n: Int(strlen(tlsServerName!)))
-                Initialise(0, goLogFilePath)
+                // No log file: the proxy exits if it can't open one. Its stdout reaches our log instead.
+                Initialise(0, _GoString_(p: nil, n: 0))
                 var censorship = GoUint8(0)
                 if self.preferences.isCircumventCensorshipEnabled() {
                     censorship = GoUint8(1)
@@ -229,27 +234,6 @@ class PacketTunnelProvider: NEPacketTunnelProvider, TunnelCredentialsManaging {
         guard let handler else { return false }
         handler(error)
         return true
-    }
-
-    /// Creates empty log file for proxy.
-    /// - Returns optional log file path.
-    /// - Note max file size 5KB
-    private func proxyLogFilePath() -> String? {
-        let dir = logger.logDirectory?.path ?? ""
-        let path = "\(dir)/proxy.log"
-        if !FileManager.default.fileExists(atPath: path) {
-            FileManager.default.createFile(atPath: path, contents: nil)
-        }
-        do {
-            if let fileSize = try FileManager.default.attributesOfItem(atPath: path)[FileAttributeKey.size] as? Int {
-                if fileSize > 1024 * 5 {
-                    FileManager.default.createFile(atPath: path, contents: nil)
-                }
-            }
-        } catch {
-            logger.logE("PacketTunnelProvider", "Failed to check/clear proxy log file: \(error)", flushImmediately: true)
-        }
-        return path
     }
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
@@ -369,6 +353,10 @@ extension PacketTunnelProvider: OpenVPNAdapterDelegate {
                 self.cancelTunnelWithError(error)
             }
         }
+    }
+
+    func openVPNAdapter(_: OpenVPNAdapter, handleLogMessage logMessage: String) {
+        logger.logI("OpenVPN", logMessage.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
 
